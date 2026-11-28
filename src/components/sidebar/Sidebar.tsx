@@ -129,7 +129,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pt-1">
+      <div className="flex-1 overflow-y-auto pt-1 [scrollbar-gutter:stable] pr-1">
         {tree.folders.length === 0 && tree.sessions.length === 0 ? (
           <div className="px-4 py-10 text-center text-[12px] text-slate-500">
             {filtering ? t("noMatch") : t("noSessions")}

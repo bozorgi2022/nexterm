@@ -263,7 +263,7 @@ function FolderRow({ node, forceExpand, ...c }: RowCommon & { node: FolderNode; 
           c.setMenu({ x: e.clientX, y: e.clientY, items: menuItems() });
         }}
         style={{ paddingLeft: pad }}
-        className={`group flex h-7 cursor-pointer items-center gap-1.5 pr-2 transition ${
+        className={`group flex h-7 cursor-pointer items-center gap-1.5 pr-3 transition ${
           isDrop ? "bg-cyan-500/15 ring-1 ring-inset ring-cyan-400/60" : "hover:bg-navy-800"
         }`}
       >
@@ -290,20 +290,27 @@ function FolderRow({ node, forceExpand, ...c }: RowCommon & { node: FolderNode; 
             </button>
           </span>
         )}
-        <span className="min-w-[20px] rounded bg-navy-800 px-1 text-center text-[10px] text-slate-400">{node.count}</span>
         <button
-          className={`shrink-0 p-0.5 rounded transition ${allSelected || someSelected ? "text-cyan-300" : "text-slate-500 hover:text-slate-300"}`}
+          type="button"
+          className={`flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-mono transition border shrink-0 ${
+            allSelected
+              ? "border-cyan-400/80 bg-cyan-500/20 text-cyan-200 shadow-sm"
+              : someSelected
+              ? "border-cyan-400/50 bg-cyan-500/10 text-cyan-300"
+              : "border-navy-700 bg-navy-850 text-slate-400 hover:border-cyan-500/50 hover:bg-navy-800 hover:text-slate-200"
+          }`}
           onClick={selectAll}
           title={allSelected ? "Deselect folder" : "Select all in folder"}
           aria-label="Select folder items"
         >
           {allSelected ? (
-            <SquareCheck size={13} />
+            <SquareCheck size={11} className="text-cyan-300 shrink-0" />
           ) : someSelected ? (
-            <MinusSquare size={13} className="text-cyan-400" />
+            <MinusSquare size={11} className="text-cyan-400 shrink-0" />
           ) : (
-            <Square size={13} />
+            <Square size={11} className="shrink-0 text-slate-500 group-hover:text-slate-400" />
           )}
+          <span className="font-semibold">{node.count}</span>
         </button>
       </div>
       {open && (
@@ -409,7 +416,7 @@ function SessionRow({ s, ...c }: RowCommon & { s: Session }) {
       }}
       title={`${s.name} — ${s.protocol.toUpperCase()} ${s.username ? s.username + "@" : ""}${s.host}:${s.port}`}
       style={{ paddingLeft: pad }}
-      className={`group flex h-7 cursor-default items-center gap-2 pr-2 transition ${
+      className={`group flex h-7 cursor-default items-center gap-2 pr-3 transition ${
         isDrop ? "border-t-2 border-cyan-400" : ""
       } ${selected ? "bg-cyan-500/15 text-slate-100 font-medium" : "hover:bg-navy-800"}`}
     >
