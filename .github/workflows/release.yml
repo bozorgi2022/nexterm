@@ -1,0 +1,111 @@
+# Official builds: Windows with MSVC (static CRT) — online + offline (air-gapped)
+# installers — and Linux packages. Tests run first.
+#
+# Optional code signing: add repository secrets
+#   WINDOWS_CERT_PFX_BASE64  = base64 of the .pfx code-signing certificate
+#   WINDOWS_CERT_PASSWORD    = its password
+# Without them the installers are built unsigned.
+name: build-and-release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc -b --noEmit
+      - run: cargo test -p pulseterm-core
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        variant: [online, offline]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Backend unit tests (MSVC)
+        run: cargo test -p pulseterm
+      - name: Prepare code-signing certificate
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if ($env:PFX_B64) {
+            $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
+            "PULSETERM_SIGN_PFX=$pfx" >> $env:GITHUB_ENV
+            "PULSETERM_SIGN_PFX_PASSWORD=$env:PFX_PASSWORD" >> $env:GITHUB_ENV
+            Write-Host "Signing enabled"
+          } else {
+            Write-Host "No certificate secret - building unsigned"
+          }
+      - name: Build installers
+        run: npm run build:win${{ matrix.variant == 'offline' && ':offline' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.variant }}
+          path: release/*
+
+  linux:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libsecret-1-dev rpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: release/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+      - name: Merge checksums
+        run: |
+          mkdir -p out
+          find dist-artifacts -type f ! -name SHA256SUMS.txt -exec cp {} out/ \;
+          (cd out && sha256sum * > SHA256SUMS.txt)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          draft: true

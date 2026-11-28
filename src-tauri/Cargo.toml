@@ -1,0 +1,37 @@
+[package]
+name = "pulseterm"
+description = "PulseTerm — SSH / Telnet / SFTP terminal for servers and network devices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+default-run = "pulseterm"
+
+[lib]
+name = "pulseterm_lib"
+# Desktop-only: the mobile `cdylib`/`staticlib` targets are not needed (and `cdylib`
+# exceeds the 65k-export limit of the MinGW linker).
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+pulseterm-core = { path = "../crates/pulseterm-core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs"] }
+# SSH: `des` enables 3des-cbc for very old network gear; `ring` provides the crypto backend.
+russh = { version = "0.54", default-features = false, features = ["ring", "flate2", "rsa", "des"] }
+russh-sftp = "2.1"
+keyring = { version = "3", features = ["windows-native", "sync-secret-service", "crypto-rust"] }
+# Serial console. No default features → no libudev build dependency on Linux.
+serialport = { version = "4", default-features = false }
+base64 = "0.22"
+zeroize = "1"
+thiserror = "1"
+log = "0.4"
+futures = "0.3"

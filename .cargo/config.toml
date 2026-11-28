@@ -1,0 +1,8 @@
+# Official Windows builds use the MSVC toolchain with a statically linked C runtime:
+# no VC++ Redistributable is needed on the target machine, and WebView2Loader is
+# linked statically (no WebView2Loader.dll next to the exe).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

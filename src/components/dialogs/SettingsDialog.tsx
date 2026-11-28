@@ -1,0 +1,347 @@
+import { Check, Copy, FolderOpen, KeyRound, Palette, Settings, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { api, errorMessage } from "../../lib/ipc";
+import { useT } from "../../lib/i18n";
+import { THEMES } from "../../lib/themes";
+import { generateTotpSecret, verifyTotp } from "../../lib/totp";
+import { useApp } from "../../store/useApp";
+import { Field, Modal, Toggle } from "../Modal";
+
+export function SettingsDialog() {
+  const settings = useApp((s) => s.settings);
+  const t = useT();
+  const st = useApp.getState;
+
+  // Master password change state
+  const [oldPw, setOldPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [newPw2, setNewPw2] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // 2FA TOTP Setup State
+  const [totpSetupMode, setTotpSetupMode] = useState(false);
+  const [totpDraftSecret, setTotpDraftSecret] = useState("");
+  const [totpVerifyCode, setTotpVerifyCode] = useState("");
+  const [totpErr, setTotpErr] = useState("");
+  const [totpBusy, setTotpBusy] = useState(false);
+
+  const startTotpSetup = () => {
+    const secret = generateTotpSecret(20);
+    setTotpDraftSecret(secret);
+    setTotpVerifyCode("");
+    setTotpErr("");
+    setTotpSetupMode(true);
+  };
+
+  const confirmTotp = async () => {
+    setTotpErr("");
+    if (!totpVerifyCode.trim() || totpVerifyCode.trim().length !== 6) {
+      return setTotpErr("Please enter the 6-digit verification code.");
+    }
+    setTotpBusy(true);
+    try {
+      const ok = await verifyTotp(totpVerifyCode, totpDraftSecret);
+      if (!ok) {
+        setTotpErr(t("twoFactorWrong"));
+        return;
+      }
+      await st().updateSettings({
+        twoFactorEnabled: true,
+        twoFactorSecret: totpDraftSecret,
+      });
+      setTotpSetupMode(false);
+      st().toast("success", t("twoFactorSuccess"));
+    } finally {
+      setTotpBusy(false);
+    }
+  };
+
+  const disableTotp = async () => {
+    if (!(await api.confirm("Are you sure you want to disable Two-Factor Authentication?"))) return;
+    await st().updateSettings({
+      twoFactorEnabled: false,
+      twoFactorSecret: "",
+    });
+    st().toast("success", "2FA disabled.");
+  };
+
+  const copySecret = async () => {
+    await navigator.clipboard.writeText(totpDraftSecret);
+    st().toast("success", t("copied"));
+  };
+
+  const changePw = async () => {
+    setMsg(null);
+    if (newPw.length < 8) return setMsg({ ok: false, text: "New password must be at least 8 characters." });
+    if (newPw !== newPw2) return setMsg({ ok: false, text: "New passwords do not match." });
+    setBusy(true);
+    try {
+      await api.vaultChangePassword(oldPw, newPw);
+      setOldPw("");
+      setNewPw("");
+      setNewPw2("");
+      setMsg({ ok: true, text: "Master password changed (data key re-wrapped)." });
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={t("settings")} icon={<Settings size={16} className="text-cyan-300" />} onClose={() => st().closeDialog("settings")} width="max-w-2xl">
+      <div className="space-y-6">
+        {/* Security Section */}
+        <section>
+          <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-400">{t("settingsSecurity")}</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("autoLockLabel")}>
+              <input className="input" type="number" min={0} value={settings.autoLockMinutes} onChange={(e) => st().updateSettings({ autoLockMinutes: Math.max(0, Number(e.target.value)) })} />
+            </Field>
+            <Field label={t("clipboardClearLabel")}>
+              <input className="input" type="number" min={5} value={settings.clipboardClearSecs} onChange={(e) => st().updateSettings({ clipboardClearSecs: Math.max(5, Number(e.target.value)) })} />
+            </Field>
+          </div>
+          <Toggle
+            checked={settings.keychainEnabled}
+            onChange={(v) => st().updateSettings({ keychainEnabled: v })}
+            label={t("keychainToggle")}
+            hint={t("keychainHelp")}
+          />
+          <Field label={t("dangerGuardLabel")} hint={t("guardHelp")}>
+            <select className="input" value={settings.dangerGuard} onChange={(e) => st().updateSettings({ dangerGuard: e.target.value as typeof settings.dangerGuard })}>
+              <option value="multiexec">{t("guardMulti")}</option>
+              <option value="always">{t("guardAlways")}</option>
+              <option value="off">{t("guardOff")}</option>
+            </select>
+          </Field>
+        </section>
+
+        {/* Two-Factor Authentication (2FA) */}
+        <section className="rounded-xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/20 via-navy-900 to-navy-950 p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="rounded-lg bg-cyan-500/10 p-2 text-cyan-300 ring-1 ring-cyan-400/20">
+                <ShieldCheck size={18} />
+              </div>
+              <div>
+                <h4 className="text-xs font-semibold text-slate-100">{t("twoFactorTitle")}</h4>
+                <p className="text-[11px] text-slate-400">{t("twoFactorDesc")}</p>
+              </div>
+            </div>
+
+            {settings.twoFactorEnabled ? (
+              <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+                <Check size={12} /> Active
+              </span>
+            ) : (
+              <span className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-1 text-[11px] text-slate-400">
+                Disabled
+              </span>
+            )}
+          </div>
+
+          {settings.twoFactorEnabled ? (
+            <div className="flex items-center justify-between pt-1">
+              <p className="text-xs text-emerald-300/90">{t("twoFactorEnabled")}</p>
+              <button className="btn-danger text-xs py-1 px-3" onClick={disableTotp}>
+                {t("disable2fa")}
+              </button>
+            </div>
+          ) : totpSetupMode ? (
+            <div className="mt-3 space-y-3 rounded-lg border border-navy-700 bg-navy-950/60 p-3.5">
+              <p className="text-xs text-slate-300">{t("scanQrCode")}</p>
+
+              {/* Secret Key Display */}
+              <div>
+                <span className="label">{t("secretKey")}</span>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 rounded-md border border-navy-700 bg-navy-900 px-3 py-1.5 font-mono text-xs tracking-wider text-cyan-200 select-all">
+                    {totpDraftSecret.replace(/(.{4})/g, "$1 ").trim()}
+                  </div>
+                  <button className="btn py-1.5 text-xs" onClick={copySecret}>
+                    <Copy size={12} /> {t("copy")}
+                  </button>
+                </div>
+              </div>
+
+              {/* TOTP URI for manual authenticator apps */}
+              <div className="rounded bg-navy-900/80 p-2 text-[10px] font-mono text-slate-400 truncate">
+                otpauth://totp/NexTerm:admin?secret={totpDraftSecret}&issuer=NexTerm
+              </div>
+
+              {/* Verification Code Input */}
+              <div>
+                <span className="label">{t("enter6DigitCode")}</span>
+                <div className="flex gap-2">
+                  <input
+                    className="input font-mono text-center text-sm tracking-widest max-w-[160px]"
+                    maxLength={6}
+                    placeholder="123456"
+                    value={totpVerifyCode}
+                    onChange={(e) => setTotpVerifyCode(e.target.value)}
+                  />
+                  <button className="btn-primary text-xs" disabled={totpBusy || totpVerifyCode.length !== 6} onClick={confirmTotp}>
+                    {t("verifyAndEnable")}
+                  </button>
+                  <button className="btn text-xs" onClick={() => setTotpSetupMode(false)}>
+                    {t("cancel")}
+                  </button>
+                </div>
+              </div>
+
+              {totpErr && <div className="text-xs text-red-300">{totpErr}</div>}
+            </div>
+          ) : (
+            <button className="btn-primary text-xs py-1.5 px-3 mt-1" onClick={startTotpSetup}>
+              <KeyRound size={13} />
+              {t("enable2fa")}
+            </button>
+          )}
+        </section>
+
+        {/* Backups Interval */}
+        <section>
+          <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-400">{t("backups")}</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Automatic backup every (hours, 0 = off)" hint="Runs while the vault is unlocked.">
+              <input className="input" type="number" min={0} max={720} value={settings.backupIntervalHours} onChange={(e) => st().updateSettings({ backupIntervalHours: Math.max(0, Number(e.target.value)) })} />
+            </Field>
+            <Field label="Versions kept per device">
+              <input className="input" type="number" min={1} max={1000} value={settings.backupKeep} onChange={(e) => st().updateSettings({ backupKeep: Math.max(1, Number(e.target.value)) })} />
+            </Field>
+          </div>
+        </section>
+
+        {/* Theme & Appearance */}
+        <section>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-slate-400">
+              <Palette size={14} className="text-cyan-300" />
+              {t("themeLabel")}
+            </h3>
+            <span className="text-[11px] text-slate-500">{t("themeDesc")}</span>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <div className="mb-1.5 text-[11px] font-medium text-slate-400">{t("darkThemes")}</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {THEMES.filter((th) => th.mode === "dark").map((th) => {
+                  const active = (settings.theme || "navy") === th.id;
+                  return (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => st().updateSettings({ theme: th.id })}
+                      className={`group relative flex flex-col rounded-lg border p-2 text-left transition ${
+                        active
+                          ? "border-cyan-400/80 bg-cyan-500/10 ring-1 ring-cyan-400/40"
+                          : "border-navy-700 bg-navy-850 hover:border-navy-600"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-200">
+                          {settings.language === "fa" ? th.nameFa : th.name}
+                        </span>
+                        {active && <Check size={13} className="text-cyan-300" />}
+                      </div>
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
+                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
+                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
+                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[11px] font-medium text-slate-400">{t("lightThemes")}</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {THEMES.filter((th) => th.mode === "light").map((th) => {
+                  const active = (settings.theme || "navy") === th.id;
+                  return (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => st().updateSettings({ theme: th.id })}
+                      className={`group relative flex flex-col rounded-lg border p-2 text-left transition ${
+                        active
+                          ? "border-cyan-400/80 bg-cyan-500/10 ring-1 ring-cyan-400/40"
+                          : "border-navy-700 bg-navy-850 hover:border-navy-600"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-200">
+                          {settings.language === "fa" ? th.nameFa : th.name}
+                        </span>
+                        {active && <Check size={13} className="text-cyan-300" />}
+                      </div>
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
+                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
+                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
+                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Terminal & Behavior */}
+        <section>
+          <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-400">{t("appearanceTitle")}</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("fontSizeLabel")}>
+              <input className="input" type="number" min={9} max={28} value={settings.fontSize} onChange={(e) => st().updateSettings({ fontSize: Math.min(28, Math.max(9, Number(e.target.value))) })} />
+            </Field>
+            <Field label="Reachability check interval (seconds, 0 = off)">
+              <input className="input" type="number" min={0} value={settings.probeIntervalSecs} onChange={(e) => st().updateSettings({ probeIntervalSecs: Math.max(0, Number(e.target.value)) })} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2">
+            <Toggle checked={settings.highlightEnabled} onChange={(v) => st().updateSettings({ highlightEnabled: v })} label="Live syntax highlighting" />
+            <Toggle checked={settings.watermarkEnabled} onChange={(v) => st().updateSettings({ watermarkEnabled: v })} label={t("watermarkToggle")} hint={t("watermarkHelp")} />
+            <Toggle checked={settings.autoCloseOnExit} onChange={(v) => st().updateSettings({ autoCloseOnExit: v })} label={t("autoCloseToggle")} hint={t("autoCloseHelp")} />
+          </div>
+          <Field label="Transcript folder" hint="Default: <app data>/logs. Transcripts are ANSI-stripped and passwords are redacted.">
+            <div className="flex gap-2">
+              <input className="input font-mono text-[12px]" value={settings.transcriptDir ?? ""} placeholder="(default)" onChange={(e) => st().updateSettings({ transcriptDir: e.target.value || null })} />
+              <button className="btn" onClick={async () => {
+                const d = await api.pickDirectory("Transcript folder");
+                if (d) await st().updateSettings({ transcriptDir: d });
+              }}>
+                <FolderOpen size={13} />
+              </button>
+            </div>
+          </Field>
+        </section>
+
+        {/* Change Master Password */}
+        <section className="rounded-lg border border-navy-700 p-3">
+          <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-400">{t("changeMasterTitle")}</h3>
+          <p className="mb-2 text-[12px] text-slate-400">{t("changeMasterHelp")}</p>
+          <div className="grid grid-cols-3 gap-2">
+            <input className="input" type="password" placeholder={t("currentMasterPh")} value={oldPw} onChange={(e) => setOldPw(e.target.value)} />
+            <input className="input" type="password" placeholder={t("newMasterPh")} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+            <input className="input" type="password" placeholder={t("newMasterRepeatPh")} value={newPw2} onChange={(e) => setNewPw2(e.target.value)} />
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            {msg && <span className={`flex-1 text-[12px] ${msg.ok ? "text-emerald-300" : "text-red-300"}`}>{msg.text}</span>}
+            <span className="flex-1" />
+            <button className="btn" disabled={busy || !oldPw || !newPw} onClick={changePw}>
+              {busy ? t("deriving") : t("changeMasterBtn")}
+            </button>
+          </div>
+        </section>
+      </div>
+    </Modal>
+  );
+}

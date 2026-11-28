@@ -1,0 +1,439 @@
+import { create } from "zustand";
+import { guardApplies, scanInput } from "../lib/guard";
+import { api, errorMessage } from "../lib/ipc";
+import { expandMacro } from "../lib/macros";
+import type { Category, StatusFilter } from "../lib/search";
+import type { SelectionState } from "../lib/selection";
+import { termRegistry } from "../lib/termRegistry";
+import type {
+  CredentialMeta,
+  Folder,
+  Layout,
+  Macro,
+  PendingPrompt,
+  Session,
+  Settings,
+  SftpProgress,
+  Tab,
+  TabStatus,
+  VaultStatus,
+  Workspace,
+} from "../types";
+
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+
+export interface Toast {
+  id: string;
+  kind: "info" | "success" | "error";
+  text: string;
+}
+
+export interface Dialogs {
+  sessionEditor: { session: Session | null; folderId: string | null } | null;
+  batchSessionEditor: { sessionIds: string[] } | null;
+  folderEditor: { folder: Folder | null; parentId: string | null } | null;
+  credentials: boolean;
+  importExport: "import" | "export" | null;
+  knownHosts: boolean;
+  settings: boolean;
+  macros: boolean;
+  /** Session ids to run commands on. */
+  bulkRun: string[] | null;
+  /** Session ids pre-selected in the backups dialog (empty = all). */
+  configBackups: string[] | null;
+}
+
+const NO_DIALOGS: Dialogs = {
+  sessionEditor: null,
+  batchSessionEditor: null,
+  folderEditor: null,
+  credentials: false,
+  importExport: null,
+  knownHosts: false,
+  settings: false,
+  macros: false,
+  bulkRun: null,
+  configBackups: null,
+};
+
+/** Input held back by the dangerous-command guard, waiting for confirmation. */
+export interface GuardPending {
+  line: string;
+  label: string;
+  /** Tab ids that would receive the held input. */
+  targets: string[];
+  rest: string;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  autoLockMinutes: 15,
+  keychainEnabled: false,
+  clipboardClearSecs: 20,
+  highlightEnabled: true,
+  autoCloseOnExit: true,
+  fontSize: 14,
+  watermarkEnabled: true,
+  transcriptDir: null,
+  probeIntervalSecs: 60,
+  dangerGuard: "multiexec",
+  backupIntervalHours: 0,
+  backupKeep: 30,
+  language: "fa",
+  theme: "navy",
+  twoFactorEnabled: false,
+  twoFactorSecret: null,
+};
+
+export const paneCount = (l: Layout) => (l === "single" ? 1 : l === "grid" ? 4 : 2);
+
+interface AppStore {
+  vault: VaultStatus | null;
+  settings: Settings;
+  workspace: Workspace;
+  credentials: CredentialMeta[];
+  tabs: Tab[];
+  activeTabId: string | null;
+  layout: Layout;
+  panes: (string | null)[];
+  focusedPane: number;
+  multiExec: boolean;
+  selection: SelectionState;
+  expanded: Set<string>;
+  editMode: boolean;
+  search: string;
+  category: Category;
+  statusFilter: StatusFilter;
+  online: Record<string, boolean>;
+  dialogs: Dialogs;
+  prompts: PendingPrompt[];
+  toasts: Toast[];
+  transfers: Record<string, SftpProgress>;
+  guard: GuardPending | null;
+
+  refreshVault(): Promise<void>;
+  loadAll(): Promise<void>;
+  saveWorkspace(ws: Workspace): Promise<void>;
+  refreshCredentials(): Promise<void>;
+  updateSettings(patch: Partial<Settings>): Promise<void>;
+  toast(kind: Toast["kind"], text: string): void;
+  dismissToast(id: string): void;
+  openDialog<K extends keyof Dialogs>(key: K, value: Dialogs[K]): void;
+  closeDialog(key: keyof Dialogs): void;
+
+  openSessions(ids: string[]): void;
+  activateTab(id: string): void;
+  closeTab(id: string): void;
+  updateTab(id: string, patch: Partial<Tab>): void;
+  setTabStatus(id: string, status: TabStatus, message: string): void;
+  reconnectTab(id: string): void;
+  setLayout(l: Layout): void;
+  focusPane(i: number): void;
+  setMultiExec(on: boolean): void;
+  toggleExcluded(tabId: string): void;
+  sendToTerminals(data: string, tabId?: string | null): void;
+  runMacro(m: Macro, tabId?: string | null): void;
+  confirmGuard(): void;
+  cancelGuard(): void;
+  /** Record a successful connection (feeds "Recent sessions"). */
+  markConnected(sessionId: string): void;
+
+  setSelection(s: SelectionState): void;
+  toggleFolder(id: string, open?: boolean): void;
+  setExpanded(ids: Set<string>): void;
+  setEditMode(on: boolean): void;
+  setSearch(q: string): void;
+  setCategory(c: Category): void;
+  setStatusFilter(f: StatusFilter): void;
+  setOnline(map: Record<string, boolean>): void;
+
+  pushPrompt(p: PendingPrompt): void;
+  resolvePrompt(id: string, accept: boolean, values?: string[]): Promise<void>;
+  setTransfer(p: SftpProgress): void;
+}
+
+/** Send input to tabs (by id), keeping each tab's exit/line tracker in sync. */
+function deliver(tabIds: string[], data: string) {
+  const tabs = useApp.getState().tabs.filter((t) => tabIds.includes(t.id) && t.connId);
+  tabs.forEach((t) => termRegistry.get(t.id)?.detector.feed(data));
+  if (tabs.length === 1) void api.terminalWrite(tabs[0].connId!, data).catch(() => {});
+  else if (tabs.length > 1) void api.terminalBroadcast(tabs.map((t) => t.connId!), data);
+}
+
+/** Tabs shown in the panes for the current layout (null = empty pane). */
+export function visiblePanes(s: Pick<AppStore, "layout" | "panes" | "tabs" | "activeTabId">): (string | null)[] {
+  const n = paneCount(s.layout);
+  if (n === 1) return [s.activeTabId];
+  const ids = new Set(s.tabs.map((t) => t.id));
+  const out = s.panes.slice(0, n).map((p) => (p && ids.has(p) ? p : null));
+  const shown = new Set(out.filter(Boolean));
+  const rest = s.tabs.map((t) => t.id).filter((id) => !shown.has(id));
+  for (let i = 0; i < n; i++) if (!out[i]) out[i] = rest.shift() ?? null;
+  return out;
+}
+
+export const useApp = create<AppStore>((set, get) => ({
+  vault: null,
+  settings: DEFAULT_SETTINGS,
+  workspace: { version: 1, folders: [], sessions: [], macros: [] },
+  credentials: [],
+  tabs: [],
+  activeTabId: null,
+  layout: "single",
+  panes: [null, null, null, null],
+  focusedPane: 0,
+  multiExec: false,
+  selection: { selected: new Set(), anchor: null },
+  expanded: new Set(),
+  editMode: false,
+  search: "",
+  category: "all",
+  statusFilter: "all",
+  online: {},
+  dialogs: NO_DIALOGS,
+  prompts: [],
+  toasts: [],
+  transfers: {},
+  guard: null,
+
+  async refreshVault() {
+    const [vault, settings] = await Promise.all([api.vaultStatus(), api.settingsGet()]);
+    set({ vault, settings });
+    if (vault.unlocked) await get().loadAll();
+  },
+
+  async loadAll() {
+    const [workspace, credentials] = await Promise.all([api.workspaceGet(), api.credentialsList()]);
+    set({ workspace, credentials });
+  },
+
+  async saveWorkspace(ws) {
+    const prev = get().workspace;
+    set({ workspace: ws });
+    try {
+      await api.workspaceSave(ws);
+    } catch (e) {
+      set({ workspace: prev });
+      get().toast("error", errorMessage(e));
+    }
+  },
+
+  async refreshCredentials() {
+    set({ credentials: await api.credentialsList() });
+  },
+
+  async updateSettings(patch) {
+    const next = { ...get().settings, ...patch };
+    try {
+      await api.settingsSet(next);
+      set({ settings: next });
+    } catch (e) {
+      get().toast("error", errorMessage(e));
+    }
+  },
+
+  toast(kind, text) {
+    const id = uid();
+    set((s) => ({ toasts: [...s.toasts, { id, kind, text }] }));
+    setTimeout(() => get().dismissToast(id), kind === "error" ? 7000 : 3500);
+  },
+  dismissToast(id) {
+    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+  },
+  openDialog(key, value) {
+    set((s) => ({ dialogs: { ...s.dialogs, [key]: value } }));
+  },
+  closeDialog(key) {
+    set((s) => ({ dialogs: { ...s.dialogs, [key]: NO_DIALOGS[key] } }));
+  },
+
+  openSessions(ids) {
+    const { workspace, layout } = get();
+    const newTabs: Tab[] = ids
+      .map((id) => workspace.sessions.find((s) => s.id === id))
+      .filter((s): s is Session => !!s)
+      .map((s) => ({
+        id: uid(),
+        sessionId: s.id,
+        title: s.name || s.host,
+        connId: null,
+        status: "connecting",
+        statusMessage: "",
+        excluded: false,
+        logging: null,
+        sftpOpen: false,
+        generation: 0,
+      }));
+    if (!newTabs.length) return;
+    set((s) => {
+      const n = paneCount(layout);
+      // Fill empty panes with the new tabs; if none is empty, replace the focused pane.
+      const panes = visiblePanes(s);
+      let k = 0;
+      for (let i = 0; i < n && k < newTabs.length; i++) if (!panes[i]) panes[i] = newTabs[k++].id;
+      if (n > 1 && k === 0) panes[s.focusedPane] = newTabs[0].id;
+      return {
+        tabs: [...s.tabs, ...newTabs],
+        panes: [...panes, null, null, null, null].slice(0, 4),
+        activeTabId: newTabs[newTabs.length - 1].id,
+      };
+    });
+  },
+
+  activateTab(id) {
+    set((s) => {
+      const n = paneCount(s.layout);
+      if (n === 1) return { activeTabId: id };
+      const vis = visiblePanes(s);
+      const at = vis.indexOf(id);
+      if (at >= 0) return { activeTabId: id, focusedPane: at, panes: vis.concat(s.panes.slice(n)) };
+      const panes = vis.concat(s.panes.slice(n));
+      panes[s.focusedPane] = id;
+      return { activeTabId: id, panes };
+    });
+    setTimeout(() => termRegistry.get(id)?.focus(), 0);
+  },
+
+  closeTab(id) {
+    const tab = get().tabs.find((t) => t.id === id);
+    if (tab?.connId) void api.terminalClose(tab.connId).catch(() => {});
+    set((s) => {
+      const idx = s.tabs.findIndex((t) => t.id === id);
+      const tabs = s.tabs.filter((t) => t.id !== id);
+      const panes = s.panes.map((p) => (p === id ? null : p));
+      let activeTabId = s.activeTabId;
+      if (activeTabId === id) activeTabId = tabs[Math.min(idx, tabs.length - 1)]?.id ?? null;
+      return { tabs, panes, activeTabId };
+    });
+  },
+
+  updateTab(id, patch) {
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+  },
+
+  setTabStatus(id, status, message) {
+    get().updateTab(id, { status, statusMessage: message });
+  },
+
+  reconnectTab(id) {
+    const tab = get().tabs.find((t) => t.id === id);
+    if (!tab) return;
+    if (tab.connId) void api.terminalClose(tab.connId).catch(() => {});
+    get().updateTab(id, { connId: null, status: "connecting", statusMessage: "", generation: tab.generation + 1, logging: null });
+  },
+
+  setLayout(layout) {
+    set((s) => {
+      const vis = visiblePanes({ ...s, layout });
+      return { layout, panes: [...vis, null, null, null, null].slice(0, 4), focusedPane: 0 };
+    });
+    setTimeout(() => termRegistry.fitAll(), 50);
+  },
+
+  focusPane(i) {
+    const vis = visiblePanes(get());
+    set({ focusedPane: i, activeTabId: vis[i] ?? get().activeTabId });
+  },
+
+  setMultiExec(on) {
+    set({ multiExec: on });
+  },
+
+  toggleExcluded(tabId) {
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, excluded: !t.excluded } : t)) }));
+  },
+
+  sendToTerminals(data, tabId) {
+    const { tabs, multiExec, activeTabId, settings, guard } = get();
+    if (guard) return; // waiting for the user to confirm / cancel a held command
+    const origin = tabs.find((t) => t.id === (tabId ?? activeTabId));
+    const broadcast = multiExec && (!origin || !origin.excluded);
+    const targets = broadcast
+      ? tabs.filter((t) => t.connId && !t.excluded && t.status === "connected").map((t) => t.id)
+      : origin?.connId
+        ? [origin.id]
+        : [];
+    if (!targets.length) return;
+
+    if (guardApplies(settings.dangerGuard, targets.length, broadcast)) {
+      const line = termRegistry.get(origin?.id ?? targets[0])?.detector.currentLine() ?? "";
+      const held = scanInput(line, data);
+      if (held) {
+        if (held.safe) deliver(targets, held.safe);
+        set({ guard: { line: held.line, label: held.label, targets, rest: held.rest } });
+        return;
+      }
+    }
+    deliver(targets, data);
+  },
+
+  markConnected(sessionId) {
+    const ws = get().workspace;
+    if (!ws.sessions.some((s) => s.id === sessionId)) return;
+    const now = Math.floor(Date.now() / 1000);
+    void get().saveWorkspace({ ...ws, sessions: ws.sessions.map((s) => (s.id === sessionId ? { ...s, lastConnectedAt: now } : s)) });
+  },
+
+  confirmGuard() {
+    const g = get().guard;
+    if (!g) return;
+    set({ guard: null });
+    deliver(g.targets, g.rest);
+  },
+
+  cancelGuard() {
+    const g = get().guard;
+    if (!g) return;
+    set({ guard: null });
+    deliver(g.targets, "\x03\x15"); // Ctrl+C and Ctrl+U: abort command and clear line buffer across Linux, Cisco, MikroTik, Windows
+    const first = g.targets[0];
+    if (first) termRegistry.get(first)?.focus();
+  },
+
+  runMacro(m, tabId) {
+    get().sendToTerminals(expandMacro(m), tabId);
+    const id = tabId ?? get().activeTabId;
+    if (id) termRegistry.get(id)?.focus();
+  },
+
+  setSelection(selection) {
+    set({ selection });
+  },
+  toggleFolder(id, open) {
+    set((s) => {
+      const expanded = new Set(s.expanded);
+      const willOpen = open ?? !expanded.has(id);
+      if (willOpen) expanded.add(id);
+      else expanded.delete(id);
+      return { expanded };
+    });
+  },
+  setExpanded(expanded) {
+    set({ expanded });
+  },
+  setEditMode(editMode) {
+    set({ editMode });
+  },
+  setSearch(search) {
+    set({ search });
+  },
+  setCategory(category) {
+    set({ category });
+  },
+  setStatusFilter(statusFilter) {
+    set({ statusFilter });
+  },
+  setOnline(online) {
+    set({ online });
+  },
+
+  pushPrompt(p) {
+    set((s) => ({ prompts: [...s.prompts, p] }));
+  },
+  async resolvePrompt(id, accept, values = []) {
+    set((s) => ({ prompts: s.prompts.filter((p) => p.id !== id) }));
+    await api.promptRespond(id, { accept, values });
+  },
+  setTransfer(p) {
+    set((s) => ({ transfers: { ...s.transfers, [p.transferId]: p } }));
+  },
+}));

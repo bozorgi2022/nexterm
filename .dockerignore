@@ -1,0 +1,10 @@
+node_modules
+target
+dist
+release
+release-linux
+packages
+src-tauri/gen
+.git
+.claude
+moba-ssh

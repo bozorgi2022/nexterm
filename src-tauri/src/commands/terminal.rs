@@ -1,0 +1,132 @@
+//! Terminal sessions, prompts, transcripts and reachability probing.
+
+use crate::connection::{ConnCmd, Connection, TermEvent};
+use crate::error::{CmdError, CmdResult};
+use crate::probe::{self, ProbeTarget};
+use crate::state::{AppState, PromptAnswer};
+use crate::{prompt, ssh, telnet_conn};
+use pulseterm_core::model::Protocol;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State};
+use tokio::sync::mpsc;
+
+#[tauri::command]
+pub async fn terminal_open(
+    app: AppHandle,
+    session_id: String,
+    cols: u16,
+    rows: u16,
+    on_event: Channel<TermEvent>,
+) -> CmdResult<String> {
+    let st = app.state::<AppState>();
+    let ws = st.with_store(|s| s.workspace())?;
+    let session = ws
+        .sessions
+        .iter()
+        .find(|s| s.id == session_id)
+        .cloned()
+        .ok_or_else(|| CmdError::new("not_found", "session not found"))?;
+    let id = pulseterm_core::new_id();
+    let (tx, rx) = mpsc::unbounded_channel();
+    let conn = Arc::new(Connection::new(id.clone(), session_id, tx, on_event));
+    st.conns.lock().unwrap().insert(id.clone(), conn.clone());
+
+    let app2 = app.clone();
+    let conn_id = id.clone();
+    tauri::async_runtime::spawn(async move {
+        let (cols, rows) = (cols.max(20), rows.max(5));
+        match session.protocol {
+            Protocol::Ssh => ssh::run(app2.clone(), conn, session, ws, cols, rows, rx).await,
+            Protocol::Telnet => telnet_conn::run(app2.clone(), conn, session, cols, rows, rx).await,
+            Protocol::Serial => crate::serial_conn::run(app2.clone(), conn, session, rx).await,
+        }
+        app2.state::<AppState>().conns.lock().unwrap().remove(&conn_id);
+    });
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn terminal_write(state: State<'_, AppState>, conn_id: String, data: String) -> CmdResult<()> {
+    let c = state.connection(&conn_id)?;
+    c.tx.send(ConnCmd::Data(data.into_bytes())).map_err(|_| CmdError::new("closed", "connection closed"))
+}
+
+/// Write the same input to many connections at once (MultiExec).
+#[tauri::command]
+pub fn terminal_broadcast(state: State<'_, AppState>, conn_ids: Vec<String>, data: String) {
+    let conns = state.conns.lock().unwrap();
+    for id in conn_ids {
+        if let Some(c) = conns.get(&id) {
+            let _ = c.tx.send(ConnCmd::Data(data.clone().into_bytes()));
+        }
+    }
+}
+
+#[tauri::command]
+pub fn terminal_resize(state: State<'_, AppState>, conn_id: String, cols: u16, rows: u16) -> CmdResult<()> {
+    let c = state.connection(&conn_id)?;
+    let _ = c.tx.send(ConnCmd::Resize(cols.max(20), rows.max(5)));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn terminal_close(state: State<'_, AppState>, conn_id: String) {
+    if let Ok(c) = state.connection(&conn_id) {
+        let _ = c.tx.send(ConnCmd::Close);
+    }
+}
+
+#[tauri::command]
+pub fn prompt_respond(app: AppHandle, id: String, answer: PromptAnswer) -> bool {
+    prompt::respond(&app, &id, answer)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptInfo {
+    pub path: String,
+}
+
+fn sanitize(name: &str) -> String {
+    name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' }).collect()
+}
+
+#[tauri::command]
+pub fn transcript_start(app: AppHandle, conn_id: String, path: Option<String>) -> CmdResult<TranscriptInfo> {
+    let st = app.state::<AppState>();
+    let conn = st.connection(&conn_id)?;
+    let session = st
+        .with_store(|s| Ok(s.workspace()?.sessions.into_iter().find(|x| x.id == conn.session_id)))?
+        .ok_or_else(|| CmdError::new("not_found", "session not found"))?;
+    let path = match path {
+        Some(p) => PathBuf::from(p),
+        None => {
+            let dir = st.settings().transcript_dir.map(PathBuf::from).unwrap_or_else(|| st.paths.data_dir.join("logs"));
+            std::fs::create_dir_all(&dir)?;
+            dir.join(format!("{}-{}.log", sanitize(&session.name), pulseterm_core::now_unix()))
+        }
+    };
+    let header = format!(
+        "# PulseTerm transcript — {} ({}:{}) — started at unix {} — secrets redacted",
+        session.name,
+        session.host,
+        session.port,
+        pulseterm_core::now_unix()
+    );
+    conn.start_transcript(&path, &header)?;
+    Ok(TranscriptInfo { path: path.to_string_lossy().into_owned() })
+}
+
+#[tauri::command]
+pub fn transcript_stop(state: State<'_, AppState>, conn_id: String) -> CmdResult<bool> {
+    Ok(state.connection(&conn_id)?.stop_transcript()?)
+}
+
+#[tauri::command]
+pub async fn probe_hosts(targets: Vec<ProbeTarget>) -> HashMap<String, bool> {
+    probe::probe_all(targets, 1500).await
+}
