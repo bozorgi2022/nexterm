@@ -167,6 +167,7 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       <Toolbar />
+      <TabBar />
       <div className="flex min-h-0 flex-1">
         <div style={{ width: sidebarW }} className="shrink-0 border-r border-navy-700">
           <Sidebar />
@@ -179,7 +180,6 @@ export default function App() {
           }}
         />
         <main className="flex min-w-0 flex-1 flex-col">
-          <TabBar />
           {tabs.length ? (
             <>
               <CommandBar />
