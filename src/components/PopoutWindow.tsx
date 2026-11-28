@@ -14,11 +14,13 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
   const t = useT();
   const theme = useApp((s) => s.settings.theme);
   const workspace = useApp((s) => s.workspace);
-  const vault = useApp((s) => s.vault);
   const session = useMemo(() => workspace.sessions.find((s) => s.id === sessionId), [workspace, sessionId]);
   const [fullscreen, setFullscreen] = useState(false);
-  const [tab, setTab] = useState<Tab>(() => ({
-    id: `popout-${sessionId}`,
+  const tabId = useMemo(() => `popout-${sessionId}`, [sessionId]);
+
+  // Initial tab representation
+  const [initialTab] = useState<Tab>(() => ({
+    id: tabId,
     sessionId,
     title: session?.name || session?.host || "Terminal",
     connId: null,
@@ -30,27 +32,38 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
     generation: 0,
   }));
 
+  // Keep tab in Zustand store so TerminalView can update status & tabs smoothly
+  useEffect(() => {
+    const cur = useApp.getState().tabs;
+    if (!cur.some((t) => t.id === tabId)) {
+      useApp.setState((s) => ({
+        tabs: [...s.tabs, initialTab],
+        activeTabId: tabId,
+      }));
+    }
+  }, [tabId, initialTab]);
+
+  // Live tab from state (tracks live status, connId, errors)
+  const tab = useApp((s) => s.tabs.find((t) => t.id === tabId)) || initialTab;
+
   // Apply theme
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
-  // Ensure vault & workspace are loaded
+  // Ensure vault & workspace are loaded in this window
   useEffect(() => {
-    if (!vault?.unlocked) {
-      void useApp.getState().refreshVault().catch(() => {});
-    }
-  }, [vault]);
+    void useApp.getState().refreshVault().catch(() => {});
+  }, []);
 
   // Update tab title once session is loaded
   useEffect(() => {
     if (session) {
-      setTab((prev) => ({
-        ...prev,
+      useApp.getState().updateTab(tabId, {
         title: session.name || session.host,
-      }));
+      });
     }
-  }, [session]);
+  }, [session, tabId]);
 
   const toggleFs = async () => {
     await api.setFullscreen(!fullscreen);
@@ -64,6 +77,10 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
     } catch {
       window.close();
     }
+  };
+
+  const reconnect = () => {
+    useApp.getState().reconnectTab(tabId);
   };
 
   const macros = useMemo(() => macrosFor(workspace.macros, session?.osProfile ?? null), [workspace.macros, session]);
@@ -116,7 +133,7 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
         {(tab.status === "closed" || tab.status === "error") && (
           <button
             className="btn py-1 px-2 text-xs"
-            onClick={() => setTab((prev) => ({ ...prev, generation: prev.generation + 1, status: "connecting" }))}
+            onClick={reconnect}
             title="Reconnect (R)"
           >
             <RotateCw size={13} /> {t("reconnect")}

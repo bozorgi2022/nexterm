@@ -25,18 +25,41 @@ import { GuardDialog } from "./components/dialogs/GuardDialog";
 import { PopoutWindow } from "./components/PopoutWindow";
 
 export default function App() {
-  const isPopout =
-    typeof window !== "undefined" &&
-    (new URLSearchParams(window.location.search).get("popout") === "true" ||
-      window.location.hash.includes("popout"));
-  const popoutSessionId =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("sessionId") ||
-        (window.location.hash.split("=")[1] ?? "")
-      : "";
+  const [popoutInfo, setPopoutInfo] = useState<{ isPopout: boolean; sessionId: string }>(() => {
+    if (typeof window === "undefined") return { isPopout: false, sessionId: "" };
+    const win = window as any;
+    const isPop =
+      Boolean(win.__IS_POPOUT__) ||
+      new URLSearchParams(window.location.search).get("popout") === "true" ||
+      window.location.hash.includes("popout");
+    const sId =
+      win.__POPOUT_SESSION_ID__ ||
+      new URLSearchParams(window.location.search).get("sessionId") ||
+      (window.location.hash.split("=")[1] ?? "");
+    return { isPopout: isPop, sessionId: sId };
+  });
 
-  if (isPopout && popoutSessionId) {
-    return <PopoutWindow sessionId={popoutSessionId} />;
+  useEffect(() => {
+    if (!popoutInfo.isPopout) {
+      import("@tauri-apps/api/window")
+        .then(({ getCurrentWindow }) => {
+          try {
+            const w = getCurrentWindow();
+            if (w.label.startsWith("popout-")) {
+              const win = window as any;
+              const extracted = win.__POPOUT_SESSION_ID__ || w.label.replace(/^popout-/, "");
+              setPopoutInfo({ isPopout: true, sessionId: extracted });
+            }
+          } catch {
+            /* not running in multi-window tauri */
+          }
+        })
+        .catch(() => {});
+    }
+  }, [popoutInfo.isPopout]);
+
+  if (popoutInfo.isPopout && popoutInfo.sessionId) {
+    return <PopoutWindow sessionId={popoutInfo.sessionId} />;
   }
 
   const vault = useApp((s) => s.vault);

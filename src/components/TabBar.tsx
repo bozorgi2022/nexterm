@@ -1,7 +1,7 @@
 import { ExternalLink, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../lib/i18n";
-import { api } from "../lib/ipc";
+import { api, errorMessage } from "../lib/ipc";
 import { useApp, visiblePanes } from "../store/useApp";
 import { DeviceIcon, StatusDot } from "./DeviceIcon";
 
@@ -41,8 +41,8 @@ export function TabBar() {
     const onMouseMove = (moveEv: MouseEvent) => {
       const dy = moveEv.screenY - startY;
       const dx = moveEv.screenX - startX;
-      const dist = Math.hypot(dx, dy);
-      const isDetaching = dy > 50 || dist > 80;
+      // Detach only when dragged significantly downwards (dy > 45) or away from the tab strip
+      const isDetaching = dy > 45 || (Math.abs(dy) > 40 && Math.abs(dx) > 60);
       setDragState({
         tabId,
         startX,
@@ -53,17 +53,23 @@ export function TabBar() {
       });
     };
 
-    const onMouseUp = (upEv: MouseEvent) => {
+    const onMouseUp = async (upEv: MouseEvent) => {
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       const dy = upEv.screenY - startY;
-      const dist = Math.hypot(upEv.screenX - startX, dy);
+      const dx = upEv.screenX - startX;
       setDragState(null);
 
       // If dragged out of tab bar threshold, detach into separate window!
-      if (dy > 50 || dist > 80) {
-        st().closeTab(tabId);
-        void api.detachWindow(sessionId, title, upEv.screenX - 250, upEv.screenY - 40, 1000, 650);
+      if (dy > 45 || (Math.abs(dy) > 40 && Math.abs(dx) > 60)) {
+        try {
+          await api.detachWindow(sessionId, title, upEv.screenX - 250, upEv.screenY - 40, 1000, 650);
+          // Only close tab in main window after detachment succeeded!
+          st().closeTab(tabId);
+        } catch (err) {
+          console.error("Failed to detach tab:", err);
+          st().toast("error", `خطا در باز کردن پنجره مجزا: ${errorMessage(err)}`);
+        }
       }
     };
 
@@ -71,10 +77,15 @@ export function TabBar() {
     window.addEventListener("mouseup", onMouseUp);
   };
 
-  const detachDirect = (e: React.MouseEvent, tabId: string, sessionId: string, title: string) => {
+  const detachDirect = async (e: React.MouseEvent, tabId: string, sessionId: string, title: string) => {
     e.stopPropagation();
-    st().closeTab(tabId);
-    void api.detachWindow(sessionId, title, undefined, undefined, 1000, 650);
+    try {
+      await api.detachWindow(sessionId, title, undefined, undefined, 1000, 650);
+      st().closeTab(tabId);
+    } catch (err) {
+      console.error("Failed to detach tab:", err);
+      st().toast("error", `خطا در باز کردن پنجره مجزا: ${errorMessage(err)}`);
+    }
   };
 
   return (

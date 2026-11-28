@@ -153,14 +153,26 @@ pub async fn detach_window(
         return Ok(());
     }
 
-    let query = format!("index.html?popout=true&sessionId={}", session_id);
-    let mut builder = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App(query.into()))
+    let escaped_session_id = session_id.replace('\\', "\\\\").replace('"', "\\\"");
+    let escaped_title = title.replace('\\', "\\\\").replace('"', "\\\"");
+    let init_script = format!(
+        r#"
+        window.__IS_POPOUT__ = true;
+        window.__POPOUT_SESSION_ID__ = "{escaped_session_id}";
+        window.__POPOUT_TITLE__ = "{escaped_title}";
+        "#
+    );
+
+    let mut builder = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::default())
         .title(&format!("NexTerm — {title}"))
         .inner_size(width.unwrap_or(960.0), height.unwrap_or(640.0))
-        .min_inner_size(480.0, 320.0);
+        .min_inner_size(480.0, 320.0)
+        .initialization_script(&init_script);
 
     if let (Some(px), Some(py)) = (x, y) {
-        builder = builder.position(px as f64, py as f64);
+        if px >= -2000 && py >= -1000 {
+            builder = builder.position(px as f64, py as f64);
+        }
     }
 
     let win = builder
