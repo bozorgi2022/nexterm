@@ -2,7 +2,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExitDetector, shouldAutoClose } from "../lib/exitDetect";
 import { createHighlighter } from "../lib/highlight";
 import { api, errorMessage } from "../lib/ipc";
@@ -24,6 +24,20 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
   const fontSize = useApp((s) => s.settings.fontSize);
   const theme = useApp((s) => s.settings.theme);
 
+  // If tab is visible on initial mount, initialize immediately (0ms).
+  // If tab is in background (when 20 tabs open at once), defer mounting slightly
+  // so the active terminal has full main-thread priority and zero lag.
+  const [ready, setReady] = useState(visible);
+
+  useEffect(() => {
+    if (visible && !ready) {
+      setReady(true);
+    } else if (!ready) {
+      const t = setTimeout(() => setReady(true), 35);
+      return () => clearTimeout(t);
+    }
+  }, [visible, ready]);
+
   // Update theme dynamically whenever user switches theme
   useEffect(() => {
     if (termRef.current) {
@@ -33,6 +47,7 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
 
   // Create the terminal once.
   useEffect(() => {
+    if (!ready) return;
     const term = new Terminal({
       fontFamily: '"JetBrains Mono", "Cascadia Mono", Consolas, monospace',
       fontSize: useApp.getState().settings.fontSize,
@@ -105,11 +120,12 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       termRegistry.delete(tab.id);
       term.dispose();
     };
-  }, [tab.id]);
+  }, [tab.id, ready]);
 
-  // (Re)connect whenever the tab's generation changes.
+  // (Re)connect whenever the tab's generation changes or when ready.
   useEffect(() => {
-    const term = termRef.current!;
+    if (!ready || !termRef.current) return;
+    const term = termRef.current;
     const hl = createHighlighter();
     let disposed = false;
     const st = useApp.getState;
@@ -167,7 +183,7 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       if (connRef.current) void api.terminalClose(connRef.current).catch(() => {});
       connRef.current = null;
     };
-  }, [tab.id, tab.generation, tab.sessionId]);
+  }, [ready, tab.id, tab.generation, tab.sessionId]);
 
   useEffect(() => {
     if (termRef.current) {

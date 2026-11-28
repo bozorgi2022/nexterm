@@ -124,6 +124,8 @@ interface AppStore {
   openSessions(ids: string[]): void;
   activateTab(id: string): void;
   closeTab(id: string): void;
+  closeAllTabs(): void;
+  closeOtherTabs(tabId: string): void;
   updateTab(id: string, patch: Partial<Tab>): void;
   setTabStatus(id: string, status: TabStatus, message: string): void;
   reconnectTab(id: string): void;
@@ -148,7 +150,7 @@ interface AppStore {
   setOnline(map: Record<string, boolean>): void;
 
   pushPrompt(p: PendingPrompt): void;
-  resolvePrompt(id: string, accept: boolean, values?: string[]): Promise<void>;
+  resolvePrompt(id: string, accept: boolean, values?: string[], applyToAllRemaining?: boolean): Promise<void>;
   setTransfer(p: SftpProgress): void;
 }
 
@@ -282,7 +284,7 @@ export const useApp = create<AppStore>((set, get) => ({
       return {
         tabs: [...s.tabs, ...newTabs],
         panes: [...panes, null, null, null, null].slice(0, 4),
-        activeTabId: newTabs[newTabs.length - 1].id,
+        activeTabId: newTabs[0].id,
       };
     });
   },
@@ -311,6 +313,26 @@ export const useApp = create<AppStore>((set, get) => ({
       let activeTabId = s.activeTabId;
       if (activeTabId === id) activeTabId = tabs[Math.min(idx, tabs.length - 1)]?.id ?? null;
       return { tabs, panes, activeTabId };
+    });
+  },
+
+  closeAllTabs() {
+    const { tabs } = get();
+    tabs.forEach((t) => {
+      if (t.connId) void api.terminalClose(t.connId).catch(() => {});
+    });
+    set({ tabs: [], activeTabId: null, panes: [null, null, null, null] });
+  },
+
+  closeOtherTabs(tabId) {
+    const { tabs } = get();
+    tabs.filter((t) => t.id !== tabId).forEach((t) => {
+      if (t.connId) void api.terminalClose(t.connId).catch(() => {});
+    });
+    set({
+      tabs: tabs.filter((t) => t.id === tabId),
+      activeTabId: tabId,
+      panes: [tabId, null, null, null],
     });
   },
 
@@ -437,7 +459,19 @@ export const useApp = create<AppStore>((set, get) => ({
   pushPrompt(p) {
     set((s) => ({ prompts: [...s.prompts, p] }));
   },
-  async resolvePrompt(id, accept, values = []) {
+  async resolvePrompt(id, accept, values = [], applyToAllRemaining = false) {
+    if (applyToAllRemaining) {
+      const allPrompts = get().prompts;
+      const hostkeyPrompts = allPrompts.filter((p) => p.kind === "hostkey" && p.check.status === "unknown");
+      set((s) => ({
+        prompts: s.prompts.filter((p) => p.id !== id && !hostkeyPrompts.some((hp) => hp.id === p.id)),
+      }));
+      await Promise.all([
+        api.promptRespond(id, { accept, values }),
+        ...hostkeyPrompts.filter((hp) => hp.id !== id).map((hp) => api.promptRespond(hp.id, { accept, values })),
+      ]);
+      return;
+    }
     set((s) => ({ prompts: s.prompts.filter((p) => p.id !== id) }));
     await api.promptRespond(id, { accept, values });
   },

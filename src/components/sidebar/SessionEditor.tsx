@@ -155,7 +155,17 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
         if (mode === "none") {
           next.credentialId = null;
         } else if (mode === "profile") {
-          // kept as selected
+          const pCred = credentials.find((c) => c.id === d.credentialId);
+          if (pCred) {
+            if (!next.username && pCred.username) {
+              next.username = pCred.username;
+            }
+            if (pCred.hasPrivateKey) {
+              next.authMethod = "public_key";
+            } else if (next.authMethod !== "keyboard_interactive" && next.authMethod !== "pty_interactive") {
+              next.authMethod = "password";
+            }
+          }
         } else if (mode === "private" || tab === "quick") {
           const needsWrite = !privateCred || password || keyPath || passphrase || (privateCred.username !== next.username && next.username);
           if (needsWrite && (password || keyPath || next.username)) {

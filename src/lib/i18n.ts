@@ -139,6 +139,9 @@ const en = {
   continueBtn: "Continue",
   authTitle: "Authentication",
   authNotSavedNote: "Values typed here are used for this login only and are not saved.",
+  applyToAllHostKeys: "Apply to all remaining unknown hosts",
+  closeAllTabs: "Close all tabs",
+  closeOtherTabs: "Close other tabs",
   // Dialog Common & Buttons
   save: "Save",
   saving: "Saving…",
@@ -394,6 +397,9 @@ const fa: Record<Key, string> = {
   continueBtn: "ادامه",
   authTitle: "احراز هویت",
   authNotSavedNote: "مقادیر واردشده در این بخش فقط برای همین اتصال استفاده شده و ذخیره نمی‌شوند.",
+  applyToAllHostKeys: "اعمال این پاسخ برای تمام کلیدهای هاست ناشناخته در صف",
+  closeAllTabs: "بستن تمام تب‌ها",
+  closeOtherTabs: "بستن سایر تب‌ها",
 
   // Dialog Common & Buttons
   save: "ذخیره",

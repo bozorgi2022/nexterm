@@ -14,9 +14,11 @@ export function PromptHost() {
 
 function HostKeyDialog({ p }: { p: HostKeyPrompt }) {
   const resolve = useApp((s) => s.resolvePrompt);
+  const otherUnknownCount = useApp((s) => s.prompts.filter((pr) => pr.id !== p.id && pr.kind === "hostkey" && pr.check.status === "unknown").length);
   const t = useT();
   const changed = p.check.status === "changed";
   const [confirmText, setConfirmText] = useState("");
+  const [applyToAll, setApplyToAll] = useState(false);
 
   return (
     <Modal
@@ -36,10 +38,10 @@ function HostKeyDialog({ p }: { p: HostKeyPrompt }) {
             </button>
           ) : (
             <>
-              <button className="btn" onClick={() => resolve(p.id, true, ["once"])} title="Connect now without saving the key">
+              <button className="btn" onClick={() => resolve(p.id, true, ["once"], applyToAll)} title="Connect now without saving the key">
                 {t("trustOnce")}
               </button>
-              <button className="btn-primary" onClick={() => resolve(p.id, true)}>
+              <button className="btn-primary" onClick={() => resolve(p.id, true, [], applyToAll)}>
                 {t("trustSave")}
               </button>
             </>
@@ -76,6 +78,20 @@ function HostKeyDialog({ p }: { p: HostKeyPrompt }) {
             </pre>
           )}
         </div>
+        {!changed && (
+          <label className="flex cursor-pointer items-center gap-2 rounded border border-navy-700 bg-navy-950/70 p-2.5 text-[12px] text-slate-300 select-none hover:border-navy-600 transition-colors">
+            <input
+              type="checkbox"
+              checked={applyToAll}
+              onChange={(e) => setApplyToAll(e.target.checked)}
+              className="rounded border-navy-600 bg-navy-900 text-cyan-400 focus:ring-0"
+            />
+            <span>
+              {t("applyToAllHostKeys")}
+              {otherUnknownCount > 0 ? ` (${otherUnknownCount})` : ""}
+            </span>
+          </label>
+        )}
         {changed && (
           <label className="block text-[12px] text-slate-400">
             Type <b className="text-red-300">replace</b> to confirm you want to overwrite the stored key:

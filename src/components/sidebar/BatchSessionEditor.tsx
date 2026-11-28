@@ -140,7 +140,26 @@ export function BatchSessionEditor({ sessionIds }: { sessionIds: string[] }) {
           next.port = port;
         }
         if (applyUsername) next.username = username.trim();
-        if (applyCredential) next.credentialId = credentialId;
+        if (applyCredential) {
+          next.credentialId = credentialId;
+          if (credentialId) {
+            const cred = credentials.find((c) => c.id === credentialId);
+            if (cred) {
+              if (!applyUsername || !username.trim()) {
+                if (cred.username) {
+                  next.username = cred.username;
+                }
+              }
+              if (cred.hasPrivateKey) {
+                next.authMethod = "public_key";
+              } else {
+                next.authMethod = "password";
+              }
+            }
+          } else {
+            next.credentialId = null;
+          }
+        }
         if (applySshProfile) {
           next.sshProfile = sshProfile;
           next.legacyAlgorithms = sshProfile !== "modern";
