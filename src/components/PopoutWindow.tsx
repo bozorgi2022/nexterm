@@ -18,19 +18,23 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
   const [fullscreen, setFullscreen] = useState(false);
   const tabId = useMemo(() => `popout-${sessionId}`, [sessionId]);
 
-  // Initial tab representation
-  const [initialTab] = useState<Tab>(() => ({
-    id: tabId,
-    sessionId,
-    title: session?.name || session?.host || "Terminal",
-    connId: null,
-    status: "connecting",
-    statusMessage: "",
-    excluded: false,
-    logging: null,
-    sftpOpen: false,
-    generation: 0,
-  }));
+  // Initial tab representation — check if existing live connection was passed
+  const [initialTab] = useState<Tab>(() => {
+    const win = typeof window !== "undefined" ? (window as any) : {};
+    const initConnId = win.__POPOUT_CONN_ID__ || new URLSearchParams(window.location.search).get("connId") || null;
+    return {
+      id: tabId,
+      sessionId,
+      title: session?.name || session?.host || "Terminal",
+      connId: initConnId,
+      status: initConnId ? "connected" : "connecting",
+      statusMessage: initConnId ? "attached" : "",
+      excluded: false,
+      logging: null,
+      sftpOpen: false,
+      generation: 0,
+    };
+  });
 
   // Keep tab in Zustand store so TerminalView can update status & tabs smoothly
   useEffect(() => {
@@ -85,7 +89,7 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
               try {
                 const isDocked = await api.checkTabBarDock(w.label);
                 if (isDocked) {
-                  await api.emitEvent("attach-tab", { sessionId });
+                  await api.emitEvent("attach-tab", { sessionId, connId: tab.connId });
                   await api.closeCurrentWindow();
                 }
               } catch {
@@ -113,7 +117,7 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
 
   const attachBack = async () => {
     try {
-      await api.emitEvent("attach-tab", { sessionId });
+      await api.emitEvent("attach-tab", { sessionId, connId: tab.connId });
       await api.closeCurrentWindow();
     } catch (err) {
       console.error("attachBack error:", err);
@@ -144,8 +148,8 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
       <header
         draggable={true}
         onDragStart={(e) => {
-          e.dataTransfer.setData("text/plain", `nexterm-attach:${sessionId}`);
-          e.dataTransfer.setData("application/x-nexterm-tab", sessionId);
+          e.dataTransfer.setData("text/plain", `nexterm-attach:${sessionId}:${tab.connId || ""}`);
+          e.dataTransfer.setData("application/x-nexterm-tab", `${sessionId}:${tab.connId || ""}`);
           e.dataTransfer.effectAllowed = "move";
         }}
         className="flex h-11 shrink-0 items-center gap-2 border-b border-navy-700 bg-navy-900 px-3 cursor-grab active:cursor-grabbing select-none"

@@ -35,21 +35,22 @@ pub struct Connection {
     pub id: String,
     pub session_id: String,
     pub tx: mpsc::UnboundedSender<ConnCmd>,
-    pub events: Channel<TermEvent>,
+    pub events: Mutex<Channel<TermEvent>>,
     pub ssh: tokio::sync::Mutex<Option<Arc<SshLink>>>,
     pub sftp: tokio::sync::Mutex<Option<Arc<russh_sftp::client::SftpSession>>>,
     /// `false` for unattended work (scheduled backups): never prompt the user —
     /// unknown host keys and missing passwords fail instead.
     pub interactive: bool,
-    output: Mutex<OutputState>,
+    pub output: Mutex<OutputState>,
 }
 
-struct OutputState {
-    decoder: Utf8Stream,
-    transcript: Option<TranscriptWriter<BufWriter<File>>>,
-    autologin: Option<AutoLogin>,
-    autoenable: Option<AutoEnable>,
-    secrets: Vec<String>,
+pub struct OutputState {
+    pub decoder: Utf8Stream,
+    pub transcript: Option<TranscriptWriter<BufWriter<File>>>,
+    pub autologin: Option<AutoLogin>,
+    pub autoenable: Option<AutoEnable>,
+    pub secrets: Vec<String>,
+    pub history: String,
 }
 
 impl Connection {
@@ -58,7 +59,7 @@ impl Connection {
             id,
             session_id,
             tx,
-            events,
+            events: Mutex::new(events),
             ssh: tokio::sync::Mutex::new(None),
             sftp: tokio::sync::Mutex::new(None),
             interactive: true,
@@ -68,6 +69,7 @@ impl Connection {
                 autologin: None,
                 autoenable: None,
                 secrets: vec![],
+                history: String::new(),
             }),
         }
     }
@@ -91,11 +93,11 @@ impl Connection {
     }
 
     pub fn status(&self, state: &str, message: impl Into<String>) {
-        let _ = self.events.send(TermEvent::Status { state: state.into(), message: message.into() });
+        let _ = self.events.lock().unwrap().send(TermEvent::Status { state: state.into(), message: message.into() });
     }
 
     pub fn closed(&self, reason: impl Into<String>, clean: bool, exit_status: Option<u32>) {
-        let _ = self.events.send(TermEvent::Closed { reason: reason.into(), clean, exit_status });
+        let _ = self.events.lock().unwrap().send(TermEvent::Closed { reason: reason.into(), clean, exit_status });
     }
 
     pub fn set_secrets(&self, secrets: Vec<String>) {
@@ -156,7 +158,14 @@ impl Connection {
     pub fn on_output(&self, bytes: &[u8]) -> Option<String> {
         let (text, reply) = self.process(bytes);
         if !text.is_empty() {
-            let _ = self.events.send(TermEvent::Data { data: text });
+            let mut out = self.output.lock().unwrap();
+            out.history.push_str(&text);
+            if out.history.len() > 100_000 {
+                let drop_len = out.history.len() - 80_000;
+                out.history.drain(..drop_len);
+            }
+            drop(out);
+            let _ = self.events.lock().unwrap().send(TermEvent::Data { data: text });
         }
         reply
     }

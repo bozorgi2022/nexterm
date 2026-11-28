@@ -121,6 +121,7 @@ pub fn run() {
             commands::io::import_discard,
             commands::io::default_ssh_config_path,
             commands::terminal::terminal_open,
+            commands::terminal::terminal_attach,
             commands::terminal::terminal_write,
             commands::terminal::terminal_broadcast,
             commands::terminal::terminal_resize,

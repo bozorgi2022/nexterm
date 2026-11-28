@@ -67,6 +67,7 @@ export interface Backend {
   importDiscard(token: string): Promise<void>;
   defaultSshConfigPath(): Promise<string | null>;
   terminalOpen(sessionId: string, cols: number, rows: number, onEvent: (e: TermEvent) => void): Promise<string>;
+  terminalAttach(connId: string, cols: number, rows: number, onEvent: (e: TermEvent) => void): Promise<string>;
   terminalWrite(connId: string, data: string): Promise<void>;
   terminalBroadcast(connIds: string[], data: string): Promise<void>;
   terminalResize(connId: string, cols: number, rows: number): Promise<void>;
@@ -96,7 +97,7 @@ export interface Backend {
   confirm(message: string, title?: string): Promise<boolean>;
   setFullscreen(on: boolean): Promise<void>;
   isFullscreen(): Promise<boolean>;
-  detachWindow(sessionId: string, title: string, x?: number, y?: number, width?: number, height?: number): Promise<void>;
+  detachWindow(sessionId: string, title: string, connId?: string | null, x?: number, y?: number, width?: number, height?: number): Promise<void>;
   closeCurrentWindow(): Promise<void>;
   checkTabBarDock(label: string): Promise<boolean>;
   emitEvent<T = unknown>(event: string, payload: T): Promise<void>;
@@ -153,6 +154,12 @@ function createTauriBackend(): Backend {
       const channel = new Channel<TermEvent>();
       channel.onmessage = onEvent;
       return call("terminal_open", { sessionId, cols, rows, onEvent: channel });
+    },
+    terminalAttach: async (connId, cols, rows, onEvent) => {
+      const { Channel } = await core();
+      const channel = new Channel<TermEvent>();
+      channel.onmessage = onEvent;
+      return call("terminal_attach", { connId, cols, rows, onEvent: channel });
     },
     terminalWrite: (connId, data) => call("terminal_write", { connId, data }),
     terminalBroadcast: (connIds, data) => call("terminal_broadcast", { connIds, data }),
@@ -216,7 +223,7 @@ function createTauriBackend(): Backend {
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       return getCurrentWindow().isFullscreen();
     },
-    detachWindow: (sessionId, title, x, y, width, height) => call("detach_window", { sessionId, title, x, y, width, height }),
+    detachWindow: (sessionId, title, connId, x, y, width, height) => call("detach_window", { sessionId, title, connId, x, y, width, height }),
     closeCurrentWindow: async () => {
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");

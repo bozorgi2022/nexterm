@@ -38,6 +38,22 @@ body,
   font-family: Inter, Vazirmatn, "Segoe UI", system-ui, sans-serif;
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Allow text selection only in terminal, inputs, textareas, and code blocks */
+.xterm,
+.xterm-viewport,
+.xterm-rows,
+input,
+textarea,
+[contenteditable="true"],
+.selectable-text,
+code,
+pre {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .fa {

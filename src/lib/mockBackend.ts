@@ -486,6 +486,12 @@ export function createMockBackend(): Backend {
       void connect(id, c);
       return id;
     },
+    terminalAttach: async (connId, _cols, _rows, onEvent) => {
+      const c = conns.get(connId);
+      if (c) c.onEvent = onEvent;
+      setTimeout(() => onEvent({ type: "status", state: "connected", message: "attached" }), 50);
+      return connId;
+    },
     terminalWrite: async (connId, data) => {
       const c = conns.get(connId);
       if (c && !c.closed) input(c, data);

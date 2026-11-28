@@ -95,9 +95,9 @@ export default function App() {
       api.on<BackupSummary>("config-backup-finished", (s) =>
         st().toast(s.failed ? "error" : "info", `Scheduled config backup: ${s.changed} changed, ${s.unchanged} unchanged, ${s.failed} failed`),
       ),
-      api.on<{ sessionId: string }>("attach-tab", (d) => {
+      api.on<{ sessionId: string; connId?: string }>("attach-tab", (d) => {
         if (d?.sessionId) {
-          st().openSessions([d.sessionId]);
+          st().openSessions([d.sessionId], d.connId);
         }
       }),
     ];

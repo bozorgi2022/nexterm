@@ -79,9 +79,11 @@ export function TabBar() {
       // If dragged out of tab bar threshold, detach into separate window!
       if (dy > 45 || (Math.abs(dy) > 40 && Math.abs(dx) > 60)) {
         try {
-          await api.detachWindow(sessionId, title, upEv.screenX - 250, upEv.screenY - 40, 1000, 650);
-          // Only close tab in main window after detachment succeeded!
-          st().closeTab(tabId);
+          const tabObj = tabs.find((t) => t.id === tabId);
+          const currentConnId = tabObj?.connId ?? null;
+          await api.detachWindow(sessionId, title, currentConnId, upEv.screenX - 250, upEv.screenY - 40, 1000, 650);
+          // Preserve live connection so it seamlessly transfers to popout window
+          st().closeTab(tabId, true);
         } catch (err) {
           console.error("Failed to detach tab:", err);
           st().toast("error", `خطا در باز کردن پنجره مجزا: ${errorMessage(err)}`);
@@ -96,8 +98,10 @@ export function TabBar() {
   const detachDirect = async (e: React.MouseEvent, tabId: string, sessionId: string, title: string) => {
     e.stopPropagation();
     try {
-      await api.detachWindow(sessionId, title, undefined, undefined, 1000, 650);
-      st().closeTab(tabId);
+      const tabObj = tabs.find((t) => t.id === tabId);
+      const currentConnId = tabObj?.connId ?? null;
+      await api.detachWindow(sessionId, title, currentConnId, undefined, undefined, 1000, 650);
+      st().closeTab(tabId, true);
     } catch (err) {
       console.error("Failed to detach tab:", err);
       st().toast("error", `خطا در باز کردن پنجره مجزا: ${errorMessage(err)}`);
@@ -106,7 +110,7 @@ export function TabBar() {
 
   return (
     <div
-      className={`flex max-h-[96px] items-center flex-wrap gap-1.5 overflow-y-auto border-b bg-navy-900 px-2 py-1.5 transition-colors ${
+      className={`flex max-h-[96px] items-center flex-wrap gap-1.5 overflow-y-auto border-b bg-navy-900 px-2 py-1.5 transition-colors select-none ${
         isDropTarget ? "border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-500/50" : "border-navy-700"
       }`}
       dir="ltr"
@@ -121,9 +125,10 @@ export function TabBar() {
         setIsDropTarget(false);
         const data = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("application/x-nexterm-tab");
         if (data && data.includes("nexterm-attach:")) {
-          const sId = data.replace("nexterm-attach:", "").trim();
+          const payload = data.replace("nexterm-attach:", "").trim();
+          const [sId, cId] = payload.split(":");
           if (sId) {
-            st().openSessions([sId]);
+            st().openSessions([sId], cId || undefined);
             void api.emitEvent("close-popout", { sessionId: sId });
           }
         }
@@ -139,7 +144,7 @@ export function TabBar() {
         </div>
       )}
 
-      <div className="flex flex-1 flex-wrap gap-1">
+      <div className="flex flex-1 flex-wrap gap-1 select-none">
         {tabs.map((tab, index) => {
           const s = sessions.find((x) => x.id === tab.sessionId);
           const active = tab.id === activeTabId;
@@ -150,10 +155,14 @@ export function TabBar() {
               key={tab.id}
               data-tab-index={index}
               onClick={() => st().activateTab(tab.id)}
+              onDoubleClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
               onAuxClick={(e) => e.button === 1 && st().closeTab(tab.id)}
               onMouseDown={(e) => handleMouseDown(e, index, tab.id, tab.sessionId, tab.title)}
               title={`${tab.title} — ${tab.statusMessage || tab.status}${tab.excluded && multiExec ? " · excluded from MultiExec" : ""}\nDrag to reorder · Drag down to detach`}
-              className={`group flex h-7 max-w-[240px] cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1 text-[12px] transition ${
+              className={`group flex h-7 max-w-[240px] cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1 text-[12px] select-none transition ${
                 active
                   ? "border-cyan-400/70 bg-cyan-500/15 text-slate-100 font-medium shadow-glow"
                   : shown.has(tab.id)
@@ -163,7 +172,7 @@ export function TabBar() {
             >
               <StatusDot state={dot} />
               {s && <DeviceIcon type={s.deviceType} size={12} />}
-              <span className="truncate">{tab.title}</span>
+              <span className="truncate select-none pointer-events-none">{tab.title}</span>
 
               {/* Detach / Popout Button */}
               <button

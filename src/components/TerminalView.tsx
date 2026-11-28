@@ -9,7 +9,7 @@ import { api, errorMessage } from "../lib/ipc";
 import { termRegistry } from "../lib/termRegistry";
 import { getTerminalTheme } from "../lib/themes";
 import { useApp } from "../store/useApp";
-import type { Tab } from "../types";
+import type { Tab, TermEvent } from "../types";
 
 /**
  * One xterm.js instance bound to one backend connection. The component stays
@@ -145,50 +145,54 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
     if (tab.generation > 0) term.write(`\r\n\x1b[2m── reconnecting ──\x1b[0m\r\n`);
     const detector = termRegistry.get(tab.id)!.detector;
 
-    api
-      .terminalOpen(tab.sessionId, term.cols, term.rows, (ev) => {
-        if (disposed) return;
-        switch (ev.type) {
-          case "data":
-            term.write(st().settings.highlightEnabled ? hl.process(ev.data) : ev.data);
-            break;
-          case "status":
-            st().setTabStatus(tab.id, ev.state, ev.message);
-            if (ev.state === "connecting" || ev.state === "authenticating") term.write(`\x1b[2m${ev.message}\x1b[0m\r\n`);
-            if (ev.state === "connected") {
-              term.focus();
-              st().markConnected(tab.sessionId);
-            }
-            break;
-          case "closed": {
-            connRef.current = null;
-            st().updateTab(tab.id, { connId: null, logging: null });
-            if (shouldAutoClose(ev.clean, detector, st().settings.autoCloseOnExit)) {
-              st().closeTab(tab.id);
-              return;
-            }
-            st().setTabStatus(tab.id, ev.clean ? "closed" : "error", ev.reason);
-            term.write(`\r\n\x1b[${ev.clean ? "33" : "31"}m■ ${ev.clean ? "Session closed" : "Disconnected"}: ${ev.reason}\x1b[0m\r\n\x1b[2mPress R to reconnect.\x1b[0m\r\n`);
-            break;
+    const onEvent = (ev: TermEvent) => {
+      if (disposed) return;
+      switch (ev.type) {
+        case "data":
+          term.write(st().settings.highlightEnabled ? hl.process(ev.data) : ev.data);
+          break;
+        case "status":
+          st().setTabStatus(tab.id, ev.state, ev.message);
+          if (ev.state === "connecting" || ev.state === "authenticating") term.write(`\x1b[2m${ev.message}\x1b[0m\r\n`);
+          if (ev.state === "connected") {
+            term.focus();
+            st().markConnected(tab.sessionId);
           }
+          break;
+        case "closed": {
+          connRef.current = null;
+          st().updateTab(tab.id, { connId: null, logging: null });
+          if (shouldAutoClose(ev.clean, detector, st().settings.autoCloseOnExit)) {
+            st().closeTab(tab.id);
+            return;
+          }
+          st().setTabStatus(tab.id, ev.clean ? "closed" : "error", ev.reason);
+          term.write(`\r\n\x1b[${ev.clean ? "33" : "31"}m■ ${ev.clean ? "Session closed" : "Disconnected"}: ${ev.reason}\x1b[0m\r\n\x1b[2mPress R to reconnect.\x1b[0m\r\n`);
+          break;
         }
-      })
+      }
+    };
+
+    const starter = tab.connId
+      ? api.terminalAttach(tab.connId, term.cols, term.rows, onEvent)
+      : api.terminalOpen(tab.sessionId, term.cols, term.rows, onEvent);
+
+    starter
       .then((connId) => {
         if (disposed) {
-          void api.terminalClose(connId);
           return;
         }
         connRef.current = connId;
-        st().updateTab(tab.id, { connId });
+        st().updateTab(tab.id, { connId, status: "connected" });
       })
       .catch((e) => {
+        if (disposed) return;
         st().setTabStatus(tab.id, "error", errorMessage(e));
-        term.write(`\x1b[31m${errorMessage(e)}\x1b[0m\r\nPress R to retry.\r\n`);
+        term.write(`\r\n\x1b[31mConnection failed: ${errorMessage(e)}\x1b[0m\r\n\x1b[2mPress R to retry.\x1b[0m\r\n`);
       });
 
     return () => {
       disposed = true;
-      if (connRef.current) void api.terminalClose(connRef.current).catch(() => {});
       connRef.current = null;
     };
   }, [ready, tab.id, tab.generation, tab.sessionId]);

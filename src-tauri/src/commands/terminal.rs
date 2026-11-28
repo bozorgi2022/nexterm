@@ -132,10 +132,40 @@ pub async fn probe_hosts(targets: Vec<ProbeTarget>) -> HashMap<String, bool> {
 }
 
 #[tauri::command]
+pub fn terminal_attach(
+    state: State<'_, AppState>,
+    conn_id: String,
+    cols: u16,
+    rows: u16,
+    on_event: Channel<TermEvent>,
+) -> CmdResult<String> {
+    let c = state.connection(&conn_id)?;
+    *c.events.lock().unwrap() = on_event.clone();
+
+    // 1. Send status connected
+    let _ = on_event.send(TermEvent::Status {
+        state: "connected".into(),
+        message: "attached".into(),
+    });
+
+    // 2. Replay history to restore terminal screen
+    let hist = c.output.lock().unwrap().history.clone();
+    if !hist.is_empty() {
+        let _ = on_event.send(TermEvent::Data { data: hist });
+    }
+
+    // 3. Resize pty
+    let _ = c.tx.send(ConnCmd::Resize(cols.max(20), rows.max(5)));
+
+    Ok(c.id.clone())
+}
+
+#[tauri::command]
 pub async fn detach_window(
     app: AppHandle,
     session_id: String,
     title: String,
+    conn_id: Option<String>,
     x: Option<i32>,
     y: Option<i32>,
     width: Option<f64>,
@@ -155,11 +185,13 @@ pub async fn detach_window(
 
     let escaped_session_id = session_id.replace('\\', "\\\\").replace('"', "\\\"");
     let escaped_title = title.replace('\\', "\\\\").replace('"', "\\\"");
+    let escaped_conn_id = conn_id.as_deref().unwrap_or("").replace('\\', "\\\\").replace('"', "\\\"");
     let init_script = format!(
         r#"
         window.__IS_POPOUT__ = true;
         window.__POPOUT_SESSION_ID__ = "{escaped_session_id}";
         window.__POPOUT_TITLE__ = "{escaped_title}";
+        window.__POPOUT_CONN_ID__ = "{escaped_conn_id}";
         "#
     );
 
