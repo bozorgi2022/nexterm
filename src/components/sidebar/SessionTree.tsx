@@ -268,20 +268,6 @@ function FolderRow({ node, forceExpand, ...c }: RowCommon & { node: FolderNode; 
         }`}
       >
         {editMode && <GripVertical size={12} className="shrink-0 cursor-grab text-slate-600" />}
-        <button
-          className={`shrink-0 ${allSelected || someSelected ? "text-cyan-300" : "text-slate-600 group-hover:text-slate-400"}`}
-          onClick={selectAll}
-          title={allSelected ? "Deselect folder" : "Select all in folder"}
-          aria-label="Select folder items"
-        >
-          {allSelected ? (
-            <SquareCheck size={13} />
-          ) : someSelected ? (
-            <MinusSquare size={13} className="text-cyan-400" />
-          ) : (
-            <Square size={13} />
-          )}
-        </button>
         <ChevronRight size={13} className={`shrink-0 text-slate-500 transition-transform ${open ? "rotate-90" : ""}`} />
         {open ? (
           <FolderOpen size={14} className="shrink-0 text-cyan-300/80" style={node.folder.color ? { color: node.folder.color } : undefined} />
@@ -305,6 +291,20 @@ function FolderRow({ node, forceExpand, ...c }: RowCommon & { node: FolderNode; 
           </span>
         )}
         <span className="min-w-[20px] rounded bg-navy-800 px-1 text-center text-[10px] text-slate-400">{node.count}</span>
+        <button
+          className={`shrink-0 p-0.5 rounded transition ${allSelected || someSelected ? "text-cyan-300" : "text-slate-500 hover:text-slate-300"}`}
+          onClick={selectAll}
+          title={allSelected ? "Deselect folder" : "Select all in folder"}
+          aria-label="Select folder items"
+        >
+          {allSelected ? (
+            <SquareCheck size={13} />
+          ) : someSelected ? (
+            <MinusSquare size={13} className="text-cyan-400" />
+          ) : (
+            <Square size={13} />
+          )}
+        </button>
       </div>
       {open && (
         <div>
