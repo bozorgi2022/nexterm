@@ -4,6 +4,7 @@ import { api, errorMessage } from "../../lib/ipc";
 import { useT } from "../../lib/i18n";
 import { THEMES } from "../../lib/themes";
 import { generateTotpSecret, verifyTotp } from "../../lib/totp";
+import { APP_VERSION } from "../../lib/version";
 import { useApp } from "../../store/useApp";
 import { Field, Modal, Toggle } from "../Modal";
 
@@ -341,6 +342,17 @@ export function SettingsDialog() {
             </button>
           </div>
         </section>
+
+        {/* About & Version */}
+        <div className="flex items-center justify-between rounded-lg border border-navy-700/80 bg-navy-950/60 p-3 text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-200">NexTerm</span>
+            <span className="rounded bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-300 border border-cyan-500/25">
+              v{APP_VERSION}
+            </span>
+          </div>
+          <span className="text-[11px] text-slate-500">AES-256-GCM · Argon2id · Rust 2024</span>
+        </div>
       </div>
     </Modal>
   );

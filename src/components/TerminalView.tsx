@@ -67,9 +67,17 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
     termRef.current = term;
     fitRef.current = fit;
 
-    // Copy on Ctrl+Shift+C, paste on Ctrl+Shift+V (Ctrl+C stays SIGINT).
+    // Copy on Ctrl+Shift+C, paste on Ctrl+Shift+V (Ctrl+C stays SIGINT), Ctrl+Tab / Ctrl+Shift+Tab navigation
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
+      if (e.ctrlKey && (e.code === "Tab" || e.key === "Tab")) {
+        if (e.shiftKey) {
+          useApp.getState().prevTab();
+        } else {
+          useApp.getState().nextTab();
+        }
+        return false;
+      }
       if (e.ctrlKey && e.shiftKey && e.code === "KeyC") {
         const sel = term.getSelection();
         if (sel) void navigator.clipboard.writeText(sel);

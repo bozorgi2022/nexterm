@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useLang, useT, type Key } from "../lib/i18n";
 import { sessionLabel } from "../lib/search";
 import { recentSessions } from "../lib/tree";
+import { APP_VERSION } from "../lib/version";
 import { useApp } from "../store/useApp";
 import { DEVICE_LABELS, type DeviceType } from "../types";
 import { DeviceIcon } from "./DeviceIcon";
@@ -11,6 +12,8 @@ const SHORTCUTS: [string, Key][] = [
   ["Enter", "sc_enter"],
   ["Ctrl / Shift + Click", "sc_click"],
   ["Ctrl + A", "sc_all"],
+  ["Ctrl + Tab", "sc_next_tab"],
+  ["Ctrl + Shift + Tab", "sc_prev_tab"],
   ["Ctrl + Shift + M", "sc_multi"],
   ["Ctrl + Shift + C / V", "sc_copy"],
   ["", "sc_middle"],
@@ -44,7 +47,12 @@ export function HomeScreen() {
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-[12px] text-cyan-200">
             <ShieldCheck size={13} /> {t("homeBadge")}
           </div>
-          <h1 className="text-3xl font-semibold leading-relaxed text-slate-100">{t("homeTitle")}</h1>
+          <h1 className="flex items-center gap-3 text-3xl font-semibold leading-relaxed text-slate-100">
+            <span>{t("homeTitle")}</span>
+            <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-cyan-300">
+              v{APP_VERSION}
+            </span>
+          </h1>
           <p className="mt-2 max-w-2xl text-[14px] leading-7 text-slate-400">{t("homeIntro")}</p>
         </div>
 

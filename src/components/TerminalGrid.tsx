@@ -20,9 +20,44 @@ export function TerminalGrid() {
   const panes = useApp((s) => s.panes);
   const activeTabId = useApp((s) => s.activeTabId);
   const focusedPane = useApp((s) => s.focusedPane);
+  const multiExec = useApp((s) => s.multiExec);
   const vis = visiblePanes({ layout, panes, tabs, activeTabId });
   const n = paneCount(layout);
   const t = TEMPLATES[layout];
+
+  if (multiExec && tabs.length > 1) {
+    const count = tabs.length;
+    const cols = count <= 2 ? count : count <= 4 ? 2 : count <= 9 ? 3 : 4;
+    const rows = Math.ceil(count / cols);
+    return (
+      <div
+        className="grid h-full min-h-0 w-full gap-1.5 bg-navy-950 p-1.5"
+        style={{
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+        }}
+      >
+        {tabs.map((tab) => {
+          const isFocused = tab.id === activeTabId;
+          const isIncluded = !tab.excluded;
+          return (
+            <div
+              key={tab.id}
+              className={`min-h-0 min-w-0 overflow-hidden rounded-md border transition-colors ${
+                isIncluded
+                  ? isFocused
+                    ? "border-amber-400 ring-1 ring-amber-400/40"
+                    : "border-amber-500/50"
+                  : "border-navy-700 opacity-60"
+              }`}
+            >
+              <Pane tab={tab} visible={true} />
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div

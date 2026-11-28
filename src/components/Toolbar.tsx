@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { useT, type Key } from "../lib/i18n";
 import { api } from "../lib/ipc";
 import { THEMES } from "../lib/themes";
+import { APP_VERSION } from "../lib/version";
 import { useApp } from "../store/useApp";
 import type { Layout } from "../types";
 
@@ -59,6 +60,14 @@ export function Toolbar() {
         e.preventDefault();
         st().setMultiExec(!st().multiExec);
       }
+      if (e.ctrlKey && (e.code === "Tab" || e.key === "Tab")) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          st().prevTab();
+        } else {
+          st().nextTab();
+        }
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -70,6 +79,9 @@ export function Toolbar() {
         <img src="/logo.svg" alt="NexTerm" className="h-5 w-5 shrink-0" />
         <span className="text-[14px] font-bold tracking-tight text-slate-100">
           Nex<span className="text-cyan-400">Term</span>
+        </span>
+        <span className="rounded bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-300 border border-cyan-500/25">
+          v{APP_VERSION}
         </span>
       </div>
 

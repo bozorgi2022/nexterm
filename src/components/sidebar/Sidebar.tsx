@@ -3,6 +3,7 @@ import { useMemo, useRef, type KeyboardEvent } from "react";
 import { CATEGORIES, matchesCategory, matchesQuery, matchesStatus, type StatusFilter } from "../../lib/search";
 import { buildTree, folderPath, visibleSessionIds } from "../../lib/tree";
 import { useT, type Key } from "../../lib/i18n";
+import { APP_VERSION } from "../../lib/version";
 import { useApp } from "../../store/useApp";
 import { SessionTree } from "./SessionTree";
 
@@ -172,8 +173,9 @@ export function Sidebar() {
           </button>
         </div>
       ) : (
-        <div className="border-t border-navy-700 px-3 py-1.5 text-[10.5px] text-slate-500">
-          {t("sidebarFooter")}
+        <div className="flex items-center justify-between border-t border-navy-700 px-3 py-1.5 text-[10.5px] text-slate-500">
+          <span>{t("sidebarFooter")}</span>
+          <span className="font-mono text-[10px] text-cyan-400/80">v{APP_VERSION}</span>
         </div>
       )}
     </aside>

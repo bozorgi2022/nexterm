@@ -123,6 +123,8 @@ interface AppStore {
 
   openSessions(ids: string[]): void;
   activateTab(id: string): void;
+  nextTab(): void;
+  prevTab(): void;
   closeTab(id: string): void;
   closeAllTabs(): void;
   closeOtherTabs(tabId: string): void;
@@ -303,6 +305,22 @@ export const useApp = create<AppStore>((set, get) => ({
     setTimeout(() => termRegistry.get(id)?.focus(), 0);
   },
 
+  nextTab() {
+    const { tabs, activeTabId } = get();
+    if (tabs.length <= 1) return;
+    const idx = tabs.findIndex((t) => t.id === activeTabId);
+    const nextIdx = idx >= 0 ? (idx + 1) % tabs.length : 0;
+    get().activateTab(tabs[nextIdx].id);
+  },
+
+  prevTab() {
+    const { tabs, activeTabId } = get();
+    if (tabs.length <= 1) return;
+    const idx = tabs.findIndex((t) => t.id === activeTabId);
+    const prevIdx = idx >= 0 ? (idx - 1 + tabs.length) % tabs.length : tabs.length - 1;
+    get().activateTab(tabs[prevIdx].id);
+  },
+
   closeTab(id) {
     const tab = get().tabs.find((t) => t.id === id);
     if (tab?.connId) void api.terminalClose(tab.connId).catch(() => {});
@@ -366,6 +384,7 @@ export const useApp = create<AppStore>((set, get) => ({
 
   setMultiExec(on) {
     set({ multiExec: on });
+    setTimeout(() => termRegistry.fitAll(), 50);
   },
 
   toggleExcluded(tabId) {
