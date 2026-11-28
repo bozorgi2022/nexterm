@@ -89,6 +89,11 @@ pub fn run() {
             app.manage(AppState::new(dir));
             spawn_auto_lock(app.handle().clone());
             spawn_backup_scheduler(app.handle().clone());
+            if let Some(w) = app.get_webview_window("main") {
+                if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) {
+                    let _ = w.set_icon(icon);
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
