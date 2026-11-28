@@ -22,7 +22,7 @@ import type {
 import { createMockBackend } from "./mockBackend";
 
 export type Unlisten = () => void;
-export type BackendEvent = "hostkey-prompt" | "auth-prompt" | "vault-locked" | "sftp-progress" | "config-backup-finished";
+export type BackendEvent = "hostkey-prompt" | "auth-prompt" | "vault-locked" | "sftp-progress" | "config-backup-finished" | "attach-tab";
 
 export interface FileFilter {
   name: string;
@@ -89,6 +89,9 @@ export interface Backend {
   confirm(message: string, title?: string): Promise<boolean>;
   setFullscreen(on: boolean): Promise<void>;
   isFullscreen(): Promise<boolean>;
+  detachWindow(sessionId: string, title: string, x?: number, y?: number, width?: number, height?: number): Promise<void>;
+  closeCurrentWindow(): Promise<void>;
+  emitEvent<T = unknown>(event: string, payload: T): Promise<void>;
 }
 
 export interface BackendError {
@@ -204,6 +207,15 @@ function createTauriBackend(): Backend {
     isFullscreen: async () => {
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       return getCurrentWindow().isFullscreen();
+    },
+    detachWindow: (sessionId, title, x, y, width, height) => call("detach_window", { sessionId, title, x, y, width, height }),
+    closeCurrentWindow: async () => {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().close();
+    },
+    emitEvent: async (event, payload) => {
+      const { emit } = await import("@tauri-apps/api/event");
+      await emit(event, payload);
     },
   };
 }

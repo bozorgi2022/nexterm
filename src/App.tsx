@@ -22,8 +22,23 @@ import type { AuthPrompt, BackupSummary, HostKeyPrompt, SftpProgress } from "./t
 import { BulkRunDialog } from "./components/dialogs/BulkRunDialog";
 import { ConfigBackupsDialog } from "./components/dialogs/ConfigBackupsDialog";
 import { GuardDialog } from "./components/dialogs/GuardDialog";
+import { PopoutWindow } from "./components/PopoutWindow";
 
 export default function App() {
+  const isPopout =
+    typeof window !== "undefined" &&
+    (new URLSearchParams(window.location.search).get("popout") === "true" ||
+      window.location.hash.includes("popout"));
+  const popoutSessionId =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("sessionId") ||
+        (window.location.hash.split("=")[1] ?? "")
+      : "";
+
+  if (isPopout && popoutSessionId) {
+    return <PopoutWindow sessionId={popoutSessionId} />;
+  }
+
   const vault = useApp((s) => s.vault);
   const tabs = useApp((s) => s.tabs);
   const dialogs = useApp((s) => s.dialogs);
@@ -57,6 +72,11 @@ export default function App() {
       api.on<BackupSummary>("config-backup-finished", (s) =>
         st().toast(s.failed ? "error" : "info", `Scheduled config backup: ${s.changed} changed, ${s.unchanged} unchanged, ${s.failed} failed`),
       ),
+      api.on<{ sessionId: string }>("attach-tab", (d) => {
+        if (d?.sessionId) {
+          st().openSessions([d.sessionId]);
+        }
+      }),
     ];
     return () => subs.forEach((p) => p.then((un) => un()));
   }, []);

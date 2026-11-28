@@ -130,3 +130,46 @@ pub fn transcript_stop(state: State<'_, AppState>, conn_id: String) -> CmdResult
 pub async fn probe_hosts(targets: Vec<ProbeTarget>) -> HashMap<String, bool> {
     probe::probe_all(targets, 1500).await
 }
+
+#[tauri::command]
+pub async fn detach_window(
+    app: AppHandle,
+    session_id: String,
+    title: String,
+    x: Option<i32>,
+    y: Option<i32>,
+    width: Option<f64>,
+    height: Option<f64>,
+) -> CmdResult<()> {
+    let clean_id = session_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect::<String>();
+    let label = format!("popout-{}", clean_id);
+
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+
+    let query = format!("index.html?popout=true&sessionId={}", session_id);
+    let mut builder = tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::App(query.into()))
+        .title(&format!("NexTerm — {title}"))
+        .inner_size(width.unwrap_or(960.0), height.unwrap_or(640.0))
+        .min_inner_size(480.0, 320.0);
+
+    if let (Some(px), Some(py)) = (x, y) {
+        builder = builder.position(px as f64, py as f64);
+    }
+
+    let win = builder
+        .build()
+        .map_err(|e| CmdError::new("window", format!("Failed to create detached window: {e}")))?;
+
+    if let Ok(icon) = tauri::image::Image::from_bytes(include_bytes!("../../icons/icon.png")) {
+        let _ = win.set_icon(icon);
+    }
+
+    Ok(())
+}

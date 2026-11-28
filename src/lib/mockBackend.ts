@@ -640,5 +640,8 @@ export function createMockBackend(): Backend {
       else if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     },
     isFullscreen: async () => !!document.fullscreenElement,
+    detachWindow: async () => {},
+    closeCurrentWindow: async () => {},
+    emitEvent: async () => {},
   };
 }

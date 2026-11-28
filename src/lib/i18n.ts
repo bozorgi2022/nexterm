@@ -144,6 +144,10 @@ const en = {
   applyToAllHostKeys: "Apply to all remaining unknown hosts",
   closeAllTabs: "Close all tabs",
   closeOtherTabs: "Close other tabs",
+  detachTab: "Detach to separate window",
+  releaseToDetach: "Release to detach into separate window",
+  attachToMain: "Attach back to main window",
+  reconnect: "Reconnect",
   // Dialog Common & Buttons
   save: "Save",
   saving: "Saving…",
@@ -404,6 +408,10 @@ const fa: Record<Key, string> = {
   applyToAllHostKeys: "اعمال این پاسخ برای تمام کلیدهای هاست ناشناخته در صف",
   closeAllTabs: "بستن تمام تب‌ها",
   closeOtherTabs: "بستن سایر تب‌ها",
+  detachTab: "باز کردن در پنجره مجزا (برای مانیتور دوم)",
+  releaseToDetach: "رها کنید تا در پنجره جداگانه باز شود",
+  attachToMain: "بازگشت به پنجره اصلی",
+  reconnect: "اتصال مجدد",
 
   // Dialog Common & Buttons
   save: "ذخیره",
