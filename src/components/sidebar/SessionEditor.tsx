@@ -612,14 +612,20 @@ export function FolderEditor({ folder, parentId }: { folder: Folder | null; pare
         <div>
           <span className="label">{t("folderColor")}</span>
           <div className="flex gap-1.5">
-            <button className={`h-6 w-6 rounded-full border ${color === null ? "border-white" : "border-navy-600"} bg-navy-800 text-[10px] text-slate-400`} onClick={() => setColor(null)} title="Default">
+            <button
+              type="button"
+              className={`h-6 w-6 rounded-full border ${color === null ? "border-white ring-2 ring-cyan-400/50" : "border-navy-600"} bg-navy-800 text-[10px] text-slate-400 transition hover:scale-110`}
+              onClick={() => setColor(null)}
+              title="Default"
+            >
               ×
             </button>
             {FOLDER_COLORS.map((c) => (
               <button
                 key={c}
+                type="button"
                 onClick={() => setColor(c)}
-                className={`h-6 w-6 rounded-full border-2 ${color === c ? "border-white" : "border-transparent"}`}
+                className={`h-6 w-6 rounded-full border-2 transition hover:scale-110 ${color === c ? "border-white ring-2 ring-cyan-400/50 scale-105" : "border-transparent"}`}
                 style={{ background: c }}
                 aria-label={c}
               />

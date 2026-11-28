@@ -5,6 +5,7 @@ import { expandMacro } from "../lib/macros";
 import type { Category, StatusFilter } from "../lib/search";
 import type { SelectionState } from "../lib/selection";
 import { termRegistry } from "../lib/termRegistry";
+import { applyTheme } from "../lib/themes";
 import type {
   CredentialMeta,
   Folder,
@@ -222,11 +223,18 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   async updateSettings(patch) {
-    const next = { ...get().settings, ...patch };
+    const prev = get().settings;
+    const next = { ...prev, ...patch };
+    // Optimistically update React state and CSS variables immediately
+    set({ settings: next });
+    if (patch.theme) {
+      applyTheme(patch.theme);
+    }
     try {
       await api.settingsSet(next);
-      set({ settings: next });
     } catch (e) {
+      set({ settings: prev });
+      if (prev.theme) applyTheme(prev.theme);
       get().toast("error", errorMessage(e));
     }
   },
