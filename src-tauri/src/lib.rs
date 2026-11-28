@@ -130,6 +130,8 @@ pub fn run() {
             commands::terminal::transcript_stop,
             commands::terminal::probe_hosts,
             commands::terminal::detach_window,
+            commands::terminal::close_window,
+            commands::terminal::check_tabbar_dock,
             commands::sftp::sftp_list,
             commands::sftp::sftp_download,
             commands::sftp::sftp_upload,

@@ -16,6 +16,7 @@ export function TabBar() {
   const multiExec = useApp((s) => s.multiExec);
   const st = useApp.getState;
 
+  const [isDropTarget, setIsDropTarget] = useState(false);
   const [dragState, setDragState] = useState<{
     tabId: string;
     startX: number;
@@ -28,7 +29,7 @@ export function TabBar() {
   if (!tabs.length) return null;
   const shown = new Set(visiblePanes({ layout, panes, tabs, activeTabId }).filter(Boolean));
 
-  const handleMouseDown = (e: React.MouseEvent, tabId: string, sessionId: string, title: string) => {
+  const handleMouseDown = (e: React.MouseEvent, tabIndex: number, tabId: string, sessionId: string, title: string) => {
     if (e.button === 1) {
       e.preventDefault();
       return;
@@ -37,12 +38,27 @@ export function TabBar() {
 
     const startX = e.screenX;
     const startY = e.screenY;
+    let currentIdx = tabIndex;
 
     const onMouseMove = (moveEv: MouseEvent) => {
       const dy = moveEv.screenY - startY;
       const dx = moveEv.screenX - startX;
       // Detach only when dragged significantly downwards (dy > 45) or away from the tab strip
       const isDetaching = dy > 45 || (Math.abs(dy) > 40 && Math.abs(dx) > 60);
+
+      // Reorder tabs inside tab strip if not detaching and moved horizontally
+      if (!isDetaching && Math.abs(dx) > 10) {
+        const el = document.elementFromPoint(moveEv.clientX, moveEv.clientY);
+        const targetTabEl = el?.closest("[data-tab-index]");
+        if (targetTabEl) {
+          const targetIdx = Number(targetTabEl.getAttribute("data-tab-index"));
+          if (!isNaN(targetIdx) && targetIdx !== currentIdx) {
+            st().reorderTabs(currentIdx, targetIdx);
+            currentIdx = targetIdx;
+          }
+        }
+      }
+
       setDragState({
         tabId,
         startX,
@@ -89,7 +105,30 @@ export function TabBar() {
   };
 
   return (
-    <div className="flex max-h-[96px] items-center flex-wrap gap-1.5 overflow-y-auto border-b border-navy-700 bg-navy-900 px-2 py-1.5" dir="ltr">
+    <div
+      className={`flex max-h-[96px] items-center flex-wrap gap-1.5 overflow-y-auto border-b bg-navy-900 px-2 py-1.5 transition-colors ${
+        isDropTarget ? "border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-500/50" : "border-navy-700"
+      }`}
+      dir="ltr"
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setIsDropTarget(true);
+      }}
+      onDragLeave={() => setIsDropTarget(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDropTarget(false);
+        const data = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("application/x-nexterm-tab");
+        if (data && data.includes("nexterm-attach:")) {
+          const sId = data.replace("nexterm-attach:", "").trim();
+          if (sId) {
+            st().openSessions([sId]);
+            void api.emitEvent("close-popout", { sessionId: sId });
+          }
+        }
+      }}
+    >
       {dragState?.isDetaching && (
         <div
           className="pointer-events-none fixed z-50 rounded-lg border border-cyan-400 bg-navy-950/95 px-3 py-1.5 text-xs font-medium text-cyan-200 shadow-2xl backdrop-blur-md ring-1 ring-cyan-500/50 flex items-center gap-1.5"
@@ -101,7 +140,7 @@ export function TabBar() {
       )}
 
       <div className="flex flex-1 flex-wrap gap-1">
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const s = sessions.find((x) => x.id === tab.sessionId);
           const active = tab.id === activeTabId;
           const dot = tab.status === "connected" ? "connected" : tab.status === "error" ? "error" : tab.status === "closed" ? "unknown" : "connecting";
@@ -109,10 +148,11 @@ export function TabBar() {
           return (
             <div
               key={tab.id}
+              data-tab-index={index}
               onClick={() => st().activateTab(tab.id)}
               onAuxClick={(e) => e.button === 1 && st().closeTab(tab.id)}
-              onMouseDown={(e) => handleMouseDown(e, tab.id, tab.sessionId, tab.title)}
-              title={`${tab.title} — ${tab.statusMessage || tab.status}${tab.excluded && multiExec ? " · excluded from MultiExec" : ""}\nDrag down to detach into separate window`}
+              onMouseDown={(e) => handleMouseDown(e, index, tab.id, tab.sessionId, tab.title)}
+              title={`${tab.title} — ${tab.statusMessage || tab.status}${tab.excluded && multiExec ? " · excluded from MultiExec" : ""}\nDrag to reorder · Drag down to detach`}
               className={`group flex h-7 max-w-[240px] cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1 text-[12px] transition ${
                 active
                   ? "border-cyan-400/70 bg-cyan-500/15 text-slate-100 font-medium shadow-glow"

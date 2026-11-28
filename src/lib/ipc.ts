@@ -22,7 +22,14 @@ import type {
 import { createMockBackend } from "./mockBackend";
 
 export type Unlisten = () => void;
-export type BackendEvent = "hostkey-prompt" | "auth-prompt" | "vault-locked" | "sftp-progress" | "config-backup-finished" | "attach-tab";
+export type BackendEvent =
+  | "hostkey-prompt"
+  | "auth-prompt"
+  | "vault-locked"
+  | "sftp-progress"
+  | "config-backup-finished"
+  | "attach-tab"
+  | "close-popout";
 
 export interface FileFilter {
   name: string;
@@ -91,6 +98,7 @@ export interface Backend {
   isFullscreen(): Promise<boolean>;
   detachWindow(sessionId: string, title: string, x?: number, y?: number, width?: number, height?: number): Promise<void>;
   closeCurrentWindow(): Promise<void>;
+  checkTabBarDock(label: string): Promise<boolean>;
   emitEvent<T = unknown>(event: string, payload: T): Promise<void>;
 }
 
@@ -210,9 +218,20 @@ function createTauriBackend(): Backend {
     },
     detachWindow: (sessionId, title, x, y, width, height) => call("detach_window", { sessionId, title, x, y, width, height }),
     closeCurrentWindow: async () => {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      await getCurrentWindow().close();
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        const label = getCurrentWindow().label;
+        await call("close_window", { label });
+      } catch {
+        try {
+          const { getCurrentWindow } = await import("@tauri-apps/api/window");
+          await getCurrentWindow().destroy();
+        } catch {
+          window.close();
+        }
+      }
     },
+    checkTabBarDock: (label) => call("check_tabbar_dock", { label }),
     emitEvent: async (event, payload) => {
       const { emit } = await import("@tauri-apps/api/event");
       await emit(event, payload);

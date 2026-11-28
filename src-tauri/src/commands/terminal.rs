@@ -185,3 +185,27 @@ pub async fn detach_window(
 
     Ok(())
 }
+
+#[tauri::command]
+pub fn close_window(app: AppHandle, label: Option<String>) -> CmdResult<()> {
+    if let Some(target) = label {
+        if let Some(w) = app.get_webview_window(&target) {
+            let _ = w.destroy();
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn check_tabbar_dock(app: AppHandle, label: String) -> CmdResult<bool> {
+    if let (Some(main_win), Some(popout_win)) = (app.get_webview_window("main"), app.get_webview_window(&label)) {
+        if let (Ok(main_pos), Ok(main_size), Ok(pop_pos)) = (main_win.outer_position(), main_win.outer_size(), popout_win.outer_position()) {
+            let in_x = pop_pos.x >= main_pos.x - 80 && pop_pos.x <= main_pos.x + main_size.width as i32 + 80;
+            let in_y = pop_pos.y >= main_pos.y - 40 && pop_pos.y <= main_pos.y + 180;
+            if in_x && in_y {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}

@@ -1,4 +1,4 @@
-import { ArrowLeftToLine, Maximize, Minimize, RotateCw, X } from "lucide-react";
+import { ArrowLeftToLine, GripVertical, Maximize, Minimize, RotateCw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../lib/i18n";
 import { api } from "../lib/ipc";
@@ -65,6 +65,47 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
     }
   }, [session, tabId]);
 
+  // Listen for re-attach signals from main window and check OS-level window moves
+  useEffect(() => {
+    const un = api.on<{ sessionId: string }>("close-popout", (d) => {
+      if (d?.sessionId === sessionId) {
+        void api.closeCurrentWindow();
+      }
+    });
+
+    let timer: any = null;
+    let unMove: any = null;
+    import("@tauri-apps/api/window")
+      .then(({ getCurrentWindow }) => {
+        try {
+          const w = getCurrentWindow();
+          unMove = w.onMoved(async () => {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(async () => {
+              try {
+                const isDocked = await api.checkTabBarDock(w.label);
+                if (isDocked) {
+                  await api.emitEvent("attach-tab", { sessionId });
+                  await api.closeCurrentWindow();
+                }
+              } catch {
+                /* ignore */
+              }
+            }, 300);
+          });
+        } catch {
+          /* ignore */
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      un.then((fn) => fn());
+      if (unMove) unMove.then((fn: any) => fn());
+      if (timer) clearTimeout(timer);
+    };
+  }, [sessionId]);
+
   const toggleFs = async () => {
     await api.setFullscreen(!fullscreen);
     setFullscreen(await api.isFullscreen());
@@ -74,8 +115,14 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
     try {
       await api.emitEvent("attach-tab", { sessionId });
       await api.closeCurrentWindow();
-    } catch {
-      window.close();
+    } catch (err) {
+      console.error("attachBack error:", err);
+      try {
+        const { getCurrentWindow } = await import("@tauri-apps/api/window");
+        await getCurrentWindow().destroy();
+      } catch {
+        window.close();
+      }
     }
   };
 
@@ -93,8 +140,18 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-navy-950 font-sans text-slate-200 select-none" dir="ltr">
-      {/* Header */}
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-navy-700 bg-navy-900 px-3">
+      {/* Header — Draggable back to main window tab bar */}
+      <header
+        draggable={true}
+        onDragStart={(e) => {
+          e.dataTransfer.setData("text/plain", `nexterm-attach:${sessionId}`);
+          e.dataTransfer.setData("application/x-nexterm-tab", sessionId);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        className="flex h-11 shrink-0 items-center gap-2 border-b border-navy-700 bg-navy-900 px-3 cursor-grab active:cursor-grabbing select-none"
+        title="این نوار را بکشید و در نوار تب‌های پنجره اصلی رها کنید تا به تب‌ها بازگردد"
+      >
+        <GripVertical size={14} className="text-slate-500 hover:text-cyan-400 shrink-0" />
         <div className="flex items-center gap-2">
           {session && <DeviceIcon type={session.deviceType} size={15} />}
           <span className="font-semibold text-sm text-slate-100">

@@ -128,6 +128,7 @@ interface AppStore {
   closeTab(id: string): void;
   closeAllTabs(): void;
   closeOtherTabs(tabId: string): void;
+  reorderTabs(fromIndex: number, toIndex: number): void;
   updateTab(id: string, patch: Partial<Tab>): void;
   setTabStatus(id: string, status: TabStatus, message: string): void;
   reconnectTab(id: string): void;
@@ -351,6 +352,17 @@ export const useApp = create<AppStore>((set, get) => ({
       tabs: tabs.filter((t) => t.id === tabId),
       activeTabId: tabId,
       panes: [tabId, null, null, null],
+    });
+  },
+
+  reorderTabs(fromIndex, toIndex) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+    set((s) => {
+      const next = [...s.tabs];
+      if (fromIndex >= next.length || toIndex >= next.length) return s;
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return { tabs: next };
     });
   },
 

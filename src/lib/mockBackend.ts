@@ -642,6 +642,7 @@ export function createMockBackend(): Backend {
     isFullscreen: async () => !!document.fullscreenElement,
     detachWindow: async () => {},
     closeCurrentWindow: async () => {},
+    checkTabBarDock: async () => false,
     emitEvent: async () => {},
   };
 }
