@@ -1,4 +1,4 @@
-import { ArrowLeftToLine, GripVertical, Maximize, Minimize, RotateCw, X } from "lucide-react";
+import { ArrowLeftToLine, Copy, GripVertical, Maximize, Minimize, Minus, RotateCw, Square, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../lib/i18n";
 import { api } from "../lib/ipc";
@@ -16,6 +16,7 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
   const workspace = useApp((s) => s.workspace);
   const session = useMemo(() => workspace.sessions.find((s) => s.id === sessionId), [workspace, sessionId]);
   const [fullscreen, setFullscreen] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
   const tabId = useMemo(() => `popout-${sessionId}`, [sessionId]);
 
   // Initial tab representation — check if existing live connection was passed
@@ -115,6 +116,25 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
     setFullscreen(await api.isFullscreen());
   };
 
+  const handleToggleMaximize = async () => {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      const label = getCurrentWindow().label;
+      const max = await api.toggleMaximizeWindow(label);
+      setIsMaximized(max);
+    } catch {
+      setIsMaximized(!isMaximized);
+    }
+  };
+
+  const handleMinimize = async () => {
+    try {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      const label = getCurrentWindow().label;
+      await api.minimizeWindow(label);
+    } catch {}
+  };
+
   const attachBack = async () => {
     try {
       await api.emitEvent("attach-tab", { sessionId, connId: tab.connId });
@@ -144,19 +164,28 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-navy-950 font-sans text-slate-200 select-none" dir="ltr">
-      {/* Header — Draggable back to main window tab bar */}
+      {/* Header — Custom Title Bar with Window Controls & Dock Dragging */}
       <header
-        draggable={true}
-        onDragStart={(e) => {
-          e.dataTransfer.setData("text/plain", `nexterm-attach:${sessionId}:${tab.connId || ""}`);
-          e.dataTransfer.setData("application/x-nexterm-tab", `${sessionId}:${tab.connId || ""}`);
-          e.dataTransfer.effectAllowed = "move";
+        data-tauri-drag-region
+        onDoubleClick={(e) => {
+          const target = e.target as HTMLElement;
+          if (target.hasAttribute("data-tauri-drag-region") || target.tagName === "HEADER") {
+            void handleToggleMaximize();
+          }
         }}
-        className="flex h-11 shrink-0 items-center gap-2 border-b border-navy-700 bg-navy-900 px-3 cursor-grab active:cursor-grabbing select-none"
-        title="این نوار را بکشید و در نوار تب‌های پنجره اصلی رها کنید تا به تب‌ها بازگردد"
+        className="flex h-10 shrink-0 items-center border-b border-navy-700/80 bg-navy-900 pl-3 pr-0 select-none text-slate-300"
       >
-        <GripVertical size={14} className="text-slate-500 hover:text-cyan-400 shrink-0" />
-        <div className="flex items-center gap-2">
+        <div
+          draggable={true}
+          onDragStart={(e) => {
+            e.dataTransfer.setData("text/plain", `nexterm-attach:${sessionId}:${tab.connId || ""}`);
+            e.dataTransfer.setData("application/x-nexterm-tab", `${sessionId}:${tab.connId || ""}`);
+            e.dataTransfer.effectAllowed = "move";
+          }}
+          className="flex items-center gap-2 cursor-grab active:cursor-grabbing mr-2"
+          title="این نوار را بکشید و در نوار تب‌های پنجره اصلی رها کنید تا به تب‌ها بازگردد"
+        >
+          <GripVertical size={14} className="text-slate-500 hover:text-cyan-400 shrink-0" />
           {session && <DeviceIcon type={session.deviceType} size={15} />}
           <span className="font-semibold text-sm text-slate-100">
             {session?.name || session?.host || "Terminal"}
@@ -174,7 +203,7 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
 
         {/* Snippets / Macros */}
         {macros.length > 0 && (
-          <div className="ml-4 flex items-center gap-1 overflow-x-auto py-1">
+          <div className="ml-2 flex items-center gap-1 overflow-x-auto py-1">
             {macros.map((m) => (
               <button
                 key={m.id}
@@ -188,35 +217,64 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
           </div>
         )}
 
-        <div className="flex-1" />
+        <div data-tauri-drag-region className="flex-1 h-full min-w-4" />
 
         {/* Actions */}
-        {(tab.status === "closed" || tab.status === "error") && (
+        <div className="flex items-center gap-1">
+          {(tab.status === "closed" || tab.status === "error") && (
+            <button
+              className="btn py-1 px-2 text-xs"
+              onClick={reconnect}
+              title="Reconnect (R)"
+            >
+              <RotateCw size={12} /> {t("reconnect")}
+            </button>
+          )}
+
           <button
-            className="btn py-1 px-2 text-xs"
-            onClick={reconnect}
-            title="Reconnect (R)"
+            className="btn-primary py-1 px-2.5 text-xs font-fa flex items-center gap-1.5"
+            onClick={attachBack}
+            title="بازگشت به پنجره اصلی و تب‌ها"
           >
-            <RotateCw size={13} /> {t("reconnect")}
+            <ArrowLeftToLine size={13} />
+            <span>{t("attachToMain") || "بازگشت به پنجره اصلی"}</span>
           </button>
-        )}
 
-        <button
-          className="btn-primary py-1 px-2.5 text-xs font-fa flex items-center gap-1.5"
-          onClick={attachBack}
-          title="بازگشت به پنجره اصلی و تب‌ها"
-        >
-          <ArrowLeftToLine size={13} />
-          <span>{t("attachToMain") || "بازگشت به پنجره اصلی"}</span>
-        </button>
+          <button className="icon-btn" onClick={toggleFs} title="Fullscreen (F11)">
+            {fullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
+          </button>
+        </div>
 
-        <button className="icon-btn h-7 w-7" onClick={toggleFs} title="Fullscreen (F11)">
-          {fullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
-        </button>
+        {/* Separator before window controls */}
+        <div className="mx-1 h-4 w-px bg-navy-700/80" />
 
-        <button className="icon-btn h-7 w-7 hover:text-red-400" onClick={() => void api.closeCurrentWindow()} title="Close window">
-          <X size={15} />
-        </button>
+        {/* Native-style Title Bar Window Controls */}
+        <div className="flex h-full items-center">
+          <button
+            type="button"
+            onClick={handleMinimize}
+            className="flex h-full items-center justify-center px-3 text-slate-400 hover:bg-navy-800 hover:text-slate-100 active:bg-navy-700 transition-colors"
+            title="Minimize"
+          >
+            <Minus size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleMaximize}
+            className="flex h-full items-center justify-center px-3 text-slate-400 hover:bg-navy-800 hover:text-slate-100 active:bg-navy-700 transition-colors"
+            title={isMaximized ? "Restore" : "Maximize"}
+          >
+            {isMaximized ? <Copy size={11} className="rotate-90" /> : <Square size={11} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void api.closeCurrentWindow()}
+            className="flex h-full items-center justify-center px-3.5 text-slate-400 hover:bg-red-600 hover:text-white active:bg-red-700 transition-colors"
+            title="Close"
+          >
+            <X size={14} />
+          </button>
+        </div>
       </header>
 
       {/* Terminal View full pane */}

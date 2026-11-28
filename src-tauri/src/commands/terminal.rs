@@ -199,6 +199,7 @@ pub async fn detach_window(
         .title(&format!("NexTerm — {title}"))
         .inner_size(width.unwrap_or(960.0), height.unwrap_or(640.0))
         .min_inner_size(480.0, 320.0)
+        .decorations(false)
         .initialization_script(&init_script);
 
     if let (Some(px), Some(py)) = (x, y) {
@@ -219,11 +220,45 @@ pub async fn detach_window(
 }
 
 #[tauri::command]
-pub fn close_window(app: AppHandle, label: Option<String>) -> CmdResult<()> {
-    if let Some(target) = label {
-        if let Some(w) = app.get_webview_window(&target) {
-            let _ = w.destroy();
+pub fn window_minimize(app: AppHandle, label: Option<String>) -> CmdResult<()> {
+    let target = label.unwrap_or_else(|| "main".to_string());
+    if let Some(w) = app.get_webview_window(&target) {
+        let _ = w.minimize();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn window_toggle_maximize(app: AppHandle, label: Option<String>) -> CmdResult<bool> {
+    let target = label.unwrap_or_else(|| "main".to_string());
+    if let Some(w) = app.get_webview_window(&target) {
+        if let Ok(maximized) = w.is_maximized() {
+            if maximized {
+                let _ = w.unmaximize();
+                return Ok(false);
+            } else {
+                let _ = w.maximize();
+                return Ok(true);
+            }
         }
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+pub fn window_is_maximized(app: AppHandle, label: Option<String>) -> CmdResult<bool> {
+    let target = label.unwrap_or_else(|| "main".to_string());
+    if let Some(w) = app.get_webview_window(&target) {
+        return Ok(w.is_maximized().unwrap_or(false));
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+pub fn close_window(app: AppHandle, label: Option<String>) -> CmdResult<()> {
+    let target = label.unwrap_or_else(|| "main".to_string());
+    if let Some(w) = app.get_webview_window(&target) {
+        let _ = w.close();
     }
     Ok(())
 }

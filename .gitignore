@@ -8,3 +8,19 @@ scripts/app-icon.png
 release/
 release-linux/
 packages/
+
+# Security and vault files
+*.enc
+*.key
+*.pem
+*.ppk
+*.mxtsessions
+*.crt
+*.pfx
+*.p12
+vault*.json
+vault.enc
+id_rsa*
+id_ed25519*
+id_ecdsa*
+

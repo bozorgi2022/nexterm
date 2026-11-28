@@ -97,6 +97,9 @@ export interface Backend {
   confirm(message: string, title?: string): Promise<boolean>;
   setFullscreen(on: boolean): Promise<void>;
   isFullscreen(): Promise<boolean>;
+  minimizeWindow(label?: string): Promise<void>;
+  toggleMaximizeWindow(label?: string): Promise<boolean>;
+  isWindowMaximized(label?: string): Promise<boolean>;
   detachWindow(sessionId: string, title: string, connId?: string | null, x?: number, y?: number, width?: number, height?: number): Promise<void>;
   closeCurrentWindow(): Promise<void>;
   checkTabBarDock(label: string): Promise<boolean>;
@@ -223,6 +226,9 @@ function createTauriBackend(): Backend {
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       return getCurrentWindow().isFullscreen();
     },
+    minimizeWindow: (label) => call("window_minimize", { label }),
+    toggleMaximizeWindow: (label) => call("window_toggle_maximize", { label }),
+    isWindowMaximized: (label) => call("window_is_maximized", { label }),
     detachWindow: (sessionId, title, connId, x, y, width, height) => call("detach_window", { sessionId, title, connId, x, y, width, height }),
     closeCurrentWindow: async () => {
       try {
