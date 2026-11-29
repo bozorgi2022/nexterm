@@ -68,6 +68,7 @@ export function Toolbar() {
   };
 
   useEffect(() => {
+    let lastTabSwitch = 0;
     const h = (e: KeyboardEvent) => {
       if (e.key === "F11") {
         e.preventDefault();
@@ -79,6 +80,9 @@ export function Toolbar() {
       }
       if (e.ctrlKey && (e.code === "Tab" || e.key === "Tab")) {
         e.preventDefault();
+        const now = Date.now();
+        if (now - lastTabSwitch < 120) return;
+        lastTabSwitch = now;
         if (e.shiftKey) {
           st().prevTab();
         } else {
@@ -88,7 +92,7 @@ export function Toolbar() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  });
+  }, [fullscreen]);
 
   return (
     <header

@@ -71,11 +71,8 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
       if (e.ctrlKey && (e.code === "Tab" || e.key === "Tab")) {
-        if (e.shiftKey) {
-          useApp.getState().prevTab();
-        } else {
-          useApp.getState().nextTab();
-        }
+        // Prevent xterm from sending Tab (\t) to SSH session.
+        // The global window keydown listener in Toolbar handles tab switching once.
         return false;
       }
       if (e.ctrlKey && e.shiftKey && e.code === "KeyC") {
