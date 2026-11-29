@@ -58,6 +58,8 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       theme: getTerminalTheme(useApp.getState().settings.theme),
       rightClickSelectsWord: true,
       macOptionIsMeta: true,
+      cols: 120,
+      rows: 35,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -92,7 +94,12 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       focus: () => term.focus(),
       fit: () => {
         try {
-          if (host.current && host.current.offsetWidth > 0) fit.fit();
+          if (host.current && host.current.offsetWidth > 100 && host.current.offsetHeight > 100) {
+            fit.fit();
+            if (term.cols >= 40 && term.rows >= 10) {
+              termRegistry.setDimensions(term.cols, term.rows);
+            }
+          }
         } catch {
           /* not attached yet */
         }
@@ -135,7 +142,9 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
     let disposed = false;
     const st = useApp.getState;
     try {
-      fitRef.current?.fit();
+      if (host.current && host.current.offsetWidth > 100 && host.current.offsetHeight > 100) {
+        fitRef.current?.fit();
+      }
     } catch {
       /* hidden */
     }
@@ -170,9 +179,19 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       }
     };
 
+    // Sane initial dimensions - never open with 1 row or 2 cols
+    let initialCols = term.cols;
+    let initialRows = term.rows;
+    if (initialCols < 40 || initialRows < 10) {
+      const fallback = termRegistry.getDimensions();
+      initialCols = Math.max(initialCols, fallback.cols);
+      initialRows = Math.max(initialRows, fallback.rows);
+      term.resize(initialCols, initialRows);
+    }
+
     const starter = tab.connId
-      ? api.terminalAttach(tab.connId, term.cols, term.rows, onEvent)
-      : api.terminalOpen(tab.sessionId, term.cols, term.rows, onEvent);
+      ? api.terminalAttach(tab.connId, initialCols, initialRows, onEvent)
+      : api.terminalOpen(tab.sessionId, initialCols, initialRows, onEvent);
 
     starter
       .then((connId) => {
@@ -202,10 +221,33 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
   }, [fontSize, tab.id]);
 
   useEffect(() => {
-    if (visible) {
-      const t = setTimeout(() => termRegistry.get(tab.id)?.fit(), 30);
-      return () => clearTimeout(t);
-    }
+    if (!visible || !termRef.current) return;
+    const term = termRef.current;
+
+    const doFitAndSync = () => {
+      try {
+        if (host.current && host.current.offsetWidth > 100 && host.current.offsetHeight > 100) {
+          fitRef.current?.fit();
+          if (term.cols >= 40 && term.rows >= 10) {
+            termRegistry.setDimensions(term.cols, term.rows);
+          }
+          if (connRef.current) {
+            void api.terminalResize(connRef.current, term.cols, term.rows).catch(() => {});
+          }
+        }
+      } catch {}
+    };
+
+    doFitAndSync();
+    const r1 = requestAnimationFrame(doFitAndSync);
+    const t1 = setTimeout(doFitAndSync, 50);
+    const t2 = setTimeout(doFitAndSync, 200);
+
+    return () => {
+      cancelAnimationFrame(r1);
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, [visible, tab.id]);
 
   return <div ref={host} className="relative z-10 h-full w-full" onMouseDown={() => useApp.getState().activateTab(tab.id)} />;

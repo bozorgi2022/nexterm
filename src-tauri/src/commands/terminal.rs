@@ -38,7 +38,8 @@ pub async fn terminal_open(
     let app2 = app.clone();
     let conn_id = id.clone();
     tauri::async_runtime::spawn(async move {
-        let (cols, rows) = (cols.max(20), rows.max(5));
+        let cols = if cols < 40 { 120 } else { cols.max(20) };
+        let rows = if rows < 10 { 35 } else { rows.max(5) };
         match session.protocol {
             Protocol::Ssh => ssh::run(app2.clone(), conn, session, ws, cols, rows, rx).await,
             Protocol::Telnet => telnet_conn::run(app2.clone(), conn, session, cols, rows, rx).await,
@@ -155,7 +156,9 @@ pub fn terminal_attach(
     }
 
     // 3. Resize pty
-    let _ = c.tx.send(ConnCmd::Resize(cols.max(20), rows.max(5)));
+    let c_cols = if cols < 40 { 120 } else { cols.max(20) };
+    let c_rows = if rows < 10 { 35 } else { rows.max(5) };
+    let _ = c.tx.send(ConnCmd::Resize(c_cols, c_rows));
 
     Ok(c.id.clone())
 }

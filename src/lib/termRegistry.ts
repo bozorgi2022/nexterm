@@ -11,6 +11,8 @@ export interface TermHandle {
 
 const handles = new Map<string, TermHandle>();
 
+let lastDimensions: { cols: number; rows: number } = { cols: 120, rows: 35 };
+
 export const termRegistry = {
   set(tabId: string, h: TermHandle) {
     handles.set(tabId, h);
@@ -23,5 +25,13 @@ export const termRegistry = {
   },
   fitAll() {
     handles.forEach((h) => h.fit());
+  },
+  setDimensions(cols: number, rows: number) {
+    if (cols >= 40 && rows >= 10) {
+      lastDimensions = { cols, rows };
+    }
+  },
+  getDimensions(): { cols: number; rows: number } {
+    return { ...lastDimensions };
   },
 };
