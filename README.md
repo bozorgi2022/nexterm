@@ -7,6 +7,35 @@
 - 📐 معماری، ساختار فایل‌ها و طراحی امنیتی: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 🛠 راهنمای بیلد و ساخت `.exe` / `.msi` / `.AppImage` / `.deb`: [docs/BUILD.md](docs/BUILD.md)
 
+## نصب و راه‌اندازی سریع (Installation)
+
+### 🐧 نصب تک‌خطی در لینوکس (Linux One-line Install)
+برای نصب خودکار روی تمامی توزیع‌های لینوکس (Ubuntu، Debian، Fedora، CentOS، Arch، Manjaro و...)، کافیست دستور زیر را در ترمینال اجرا کنید:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bozorgi2022/nexterm/main/install.sh | bash
+```
+
+یا با استفاده از `wget`:
+```bash
+wget -qO- https://raw.githubusercontent.com/bozorgi2022/nexterm/main/install.sh | bash
+```
+> این اسکریپت نوع توزیع لینوکس را به‌صورت خودکار تشخیص داده و بسته مناسب (`.deb` یا `.rpm` یا `.AppImage` یونیورسال) را به همراه شرت‌کات استاندارد منوی دسکتاپ و آیکون با کیفیت نصب می‌کند.
+
+---
+
+### 📦 دانلود فایل‌های نصاب و اجرایی (Releases)
+
+تمامی نسخه‌های کامپایل‌شده از صفحه رسمی [Releases در گیت‌هاب](https://github.com/bozorgi2022/nexterm/releases/latest) قابل دریافت هستند:
+
+| سیستم‌عامل | فرمت بسته | توضیحات | لینک دانلود |
+|---|---|---|---|
+| **Windows** | `.exe` (NSIS Setup) | فایل اجرایی و نصاب استاندارد ۶۴ بیتی ویندوز | [دانلود NexTerm Setup (.exe)](https://github.com/bozorgi2022/nexterm/releases/latest) |
+| **Windows** | `.msi` (MSI Installer) | نصاب سازمانی ویندوز (سازگار با AD / GPO) | [دانلود NexTerm MSI (.msi)](https://github.com/bozorgi2022/nexterm/releases/latest) |
+| **Linux** | `.deb` (Debian / Ubuntu) | بسته نصبی برای دبیان، اوبونتو، مینت و کالی | [دانلود NexTerm (.deb)](https://github.com/bozorgi2022/nexterm/releases/latest) |
+| **Linux** | `.rpm` (Fedora / RHEL) | بسته نصبی برای فدورا، ردهت، راکی و Alma | [دانلود NexTerm (.rpm)](https://github.com/bozorgi2022/nexterm/releases/latest) |
+| **Linux** | `.AppImage` (Universal) | اجرای پرتابل و مستقیم بدون نیاز به نصب روی تمام توزیع‌ها | [دانلود NexTerm (.AppImage)](https://github.com/bozorgi2022/nexterm/releases/latest) |
+
 ## ویژگی‌های شاخص نسخه NexTerm
 
 1. **طراحی بصری نوین و تم‌های شیشه‌ای (Glassmorphism & Gradient Themes):**
