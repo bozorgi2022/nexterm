@@ -300,6 +300,7 @@ export interface Tab {
   connId: string | null;
   status: TabStatus;
   statusMessage: string;
+  detectedOs?: OsProfile | "windows" | null;
   excluded: boolean;
   logging: string | null;
   sftpOpen: boolean;

@@ -4,6 +4,7 @@ import { useT } from "../lib/i18n";
 import { api, errorMessage } from "../lib/ipc";
 import { useApp, visiblePanes } from "../store/useApp";
 import { DeviceIcon, StatusDot } from "./DeviceIcon";
+import { OsIcon } from "./OsIcon";
 
 /** Multi-row wrapping "pill" tabs — never scrolls horizontally. Supports drag-to-detach and popout. */
 export function TabBar() {
@@ -172,6 +173,9 @@ export function TabBar() {
             >
               <StatusDot state={dot} />
               {s && <DeviceIcon type={s.deviceType} size={12} />}
+              {(tab.status === "connected" || tab.detectedOs) && (
+                <OsIcon os={tab.detectedOs || s?.osProfile || (s?.deviceType === "linux_server" ? "linux" : "generic")} size={13} />
+              )}
               <span className="truncate select-none pointer-events-none">{tab.title}</span>
 
               {/* Detach / Popout Button */}

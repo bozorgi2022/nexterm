@@ -58,11 +58,14 @@ export function applyTypography(settings: Partial<Settings>) {
 
   const faMatch = PERSIAN_FONTS.find((f) => f.id === fontFa) || PERSIAN_FONTS[0];
   const enMatch = ENGLISH_FONTS.find((f) => f.id === fontEn) || ENGLISH_FONTS[0];
+  const termFont = settings.terminalFont || "JetBrains Mono";
+  const termMatch = TERMINAL_FONTS.find((f) => f.id === termFont) || TERMINAL_FONTS[0];
 
   root.style.setProperty("--pt-font-fa", faMatch.fontFamily);
   root.style.setProperty("--pt-font-size-fa", `${sizeFa}px`);
   root.style.setProperty("--pt-font-en", enMatch.fontFamily);
   root.style.setProperty("--pt-font-size-en", `${sizeEn}px`);
+  root.style.setProperty("--pt-terminal-font", termMatch.fontFamily);
 
   // Active UI font based on current language
   if (lang === "fa") {

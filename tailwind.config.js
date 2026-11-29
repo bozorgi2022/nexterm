@@ -44,9 +44,9 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["Inter", "Vazirmatn", "Segoe UI", "system-ui", "sans-serif"],
-        fa: ["Vazirmatn", "Tahoma", "sans-serif"],
-        mono: ["JetBrains Mono", "Cascadia Mono", "Consolas", "monospace"],
+        sans: ["var(--pt-active-font)", "Inter", "Vazirmatn", "sans-serif"],
+        fa: ["var(--pt-font-fa)", "Vazirmatn", "Tahoma", "sans-serif"],
+        mono: ["var(--pt-terminal-font)", "JetBrains Mono", "Cascadia Mono", "Consolas", "monospace"],
       },
       boxShadow: {
         glow: "0 0 0 1px rgba(var(--pt-accent) / 0.35), 0 0 18px rgba(var(--pt-accent) / 0.15)",

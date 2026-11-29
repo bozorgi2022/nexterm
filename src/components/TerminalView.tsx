@@ -11,6 +11,29 @@ import { termRegistry } from "../lib/termRegistry";
 import { getTerminalTheme } from "../lib/themes";
 import { useApp } from "../store/useApp";
 import type { Tab, TermEvent } from "../types";
+import type { DetectedOs } from "./OsIcon";
+
+function detectOsFromStream(data: string): DetectedOs | null {
+  if (/ubuntu|debian|centos|red hat|arch linux|alpine|gnu\/linux|linux \d\.\d|root@|deploy@|~#|~\$/i.test(data)) {
+    return "linux";
+  }
+  if (/cisco ios|cisco internetwork operating system|catalyst|switch#|router#|cisco.*software/i.test(data)) {
+    return "cisco_ios";
+  }
+  if (/nexus|cisco nexus|nx-os|nexus#/i.test(data)) {
+    return "cisco_nxos";
+  }
+  if (/mikrotik|routeros|\[admin@/i.test(data)) {
+    return "mikrotik";
+  }
+  if (/kt-nos|sae/i.test(data)) {
+    return "kt_nos";
+  }
+  if (/microsoft windows|powershell|c:\\>/i.test(data)) {
+    return "windows";
+  }
+  return null;
+}
 
 /**
  * One xterm.js instance bound to one backend connection. The component stays
@@ -158,19 +181,32 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
     const onEvent = (ev: TermEvent) => {
       if (disposed) return;
       switch (ev.type) {
-        case "data":
+        case "data": {
           telemetry.recordRx(tab.id, ev.data.length);
           telemetry.feedStream(tab.id, ev.data);
+          const detected = detectOsFromStream(ev.data);
+          if (detected) {
+            st().setDetectedOs(tab.sessionId, detected);
+            if (tab.detectedOs !== detected) {
+              st().updateTab(tab.id, { detectedOs: detected });
+            }
+          }
           term.write(st().settings.highlightEnabled ? hl.process(ev.data, st().settings.syntaxColors) : ev.data);
           break;
-        case "status":
+        }
+        case "status": {
           st().setTabStatus(tab.id, ev.state, ev.message);
           if (ev.state === "connecting" || ev.state === "authenticating") term.write(`\x1b[2m${ev.message}\x1b[0m\r\n`);
           if (ev.state === "connected") {
             term.focus();
             st().markConnected(tab.sessionId);
+            const sess = st().workspace.sessions.find((x) => x.id === tab.sessionId);
+            const initialOs: DetectedOs = sess?.osProfile ?? (sess?.deviceType === "linux_server" ? "linux" : "generic");
+            st().setDetectedOs(tab.sessionId, initialOs);
+            st().updateTab(tab.id, { detectedOs: initialOs });
           }
           break;
+        }
         case "closed": {
           connRef.current = null;
           st().updateTab(tab.id, { connId: null, logging: null });
@@ -205,7 +241,10 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
           return;
         }
         connRef.current = connId;
-        st().updateTab(tab.id, { connId, status: "connected" });
+        const sess = st().workspace.sessions.find((x) => x.id === tab.sessionId);
+        const initialOs: DetectedOs = sess?.osProfile ?? (sess?.deviceType === "linux_server" ? "linux" : "generic");
+        st().setDetectedOs(tab.sessionId, initialOs);
+        st().updateTab(tab.id, { connId, status: "connected", detectedOs: initialOs });
       })
       .catch((e) => {
         if (disposed) return;

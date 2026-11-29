@@ -23,6 +23,7 @@ import type { OsProfile, Tab } from "../types";
 export function SessionStatusBar({ tab }: { tab: Tab }) {
   const t = useT();
   const session = useApp((s) => s.workspace.sessions.find((x) => x.id === tab.sessionId));
+  const detected = useApp((s) => s.detectedOs[tab.sessionId]);
   const [metrics, setMetrics] = useState<SessionMetrics>(() => telemetry.get(tab.id));
   const [refreshing, setRefreshing] = useState(false);
 
@@ -44,7 +45,7 @@ export function SessionStatusBar({ tab }: { tab: Tab }) {
     }
   };
 
-  const osProfile = session?.osProfile ?? "generic";
+  const osProfile = (tab.detectedOs as OsProfile) || (detected as OsProfile) || session?.osProfile || "generic";
   const osInfo = getOsBadge(osProfile, session?.deviceType);
 
   const cpuColor =

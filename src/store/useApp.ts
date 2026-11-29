@@ -13,6 +13,7 @@ import type {
   Folder,
   Layout,
   Macro,
+  OsProfile,
   PendingPrompt,
   Session,
   Settings,
@@ -116,6 +117,7 @@ interface AppStore {
   category: Category;
   statusFilter: StatusFilter;
   online: Record<string, boolean>;
+  detectedOs: Record<string, OsProfile | "windows">;
   dialogs: Dialogs;
   prompts: PendingPrompt[];
   toasts: Toast[];
@@ -162,6 +164,7 @@ interface AppStore {
   setCategory(c: Category): void;
   setStatusFilter(f: StatusFilter): void;
   setOnline(map: Record<string, boolean>): void;
+  setDetectedOs(sessionId: string, os: OsProfile | "windows"): void;
 
   pushPrompt(p: PendingPrompt): void;
   resolvePrompt(id: string, accept: boolean, values?: string[], applyToAllRemaining?: boolean): Promise<void>;
@@ -209,6 +212,7 @@ export const useApp = create<AppStore>((set, get) => ({
   category: "all",
   statusFilter: "all",
   online: {},
+  detectedOs: {},
   dialogs: NO_DIALOGS,
   prompts: [],
   toasts: [],
@@ -505,6 +509,9 @@ export const useApp = create<AppStore>((set, get) => ({
   },
   setOnline(online) {
     set({ online });
+  },
+  setDetectedOs(sessionId, os) {
+    set((s) => ({ detectedOs: { ...s.detectedOs, [sessionId]: os } }));
   },
 
   pushPrompt(p) {

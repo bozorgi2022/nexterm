@@ -4,6 +4,7 @@ import { sessionLabel } from "../lib/search";
 import { paneCount, useApp, visiblePanes } from "../store/useApp";
 import type { Layout, Tab } from "../types";
 import { DeviceIcon, StatusDot } from "./DeviceIcon";
+import { OsIcon } from "./OsIcon";
 import { SessionStatusBar } from "./SessionStatusBar";
 import { SftpPanel } from "./SftpPanel";
 import { TerminalView } from "./TerminalView";
@@ -121,6 +122,9 @@ function Pane({ tab, visible }: { tab: Tab; visible: boolean }) {
       <div className="flex h-7 shrink-0 items-center gap-2 border-b border-navy-700 bg-navy-850 px-2 text-[12px]">
         <StatusDot state={dot} title={tab.statusMessage || tab.status} />
         {session && <DeviceIcon type={session.deviceType} size={13} />}
+        {(tab.status === "connected" || tab.detectedOs) && (
+          <OsIcon os={tab.detectedOs || session?.osProfile || (session?.deviceType === "linux_server" ? "linux" : "generic")} size={13} />
+        )}
         <span className="truncate font-medium text-slate-200">{tab.title}</span>
         {session && (
           <span className="truncate font-mono text-[11px] text-slate-500" dir="ltr">

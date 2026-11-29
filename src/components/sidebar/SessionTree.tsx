@@ -27,6 +27,7 @@ import { uid, useApp } from "../../store/useApp";
 import type { Folder, Session } from "../../types";
 import { ContextMenu, type MenuItem } from "../ContextMenu";
 import { DeviceIcon, StatusDot, type DotState } from "../DeviceIcon";
+import { OsIcon } from "../OsIcon";
 import { Field, Modal } from "../Modal";
 
 const MIME = "application/x-pulseterm";
@@ -330,6 +331,7 @@ function FolderRow({ node, forceExpand, ...c }: RowCommon & { node: FolderNode; 
 function SessionRow({ s, ...c }: RowCommon & { s: Session }) {
   const selected = useApp((st) => st.selection.selected.has(s.id));
   const editMode = useApp((st) => st.editMode);
+  const detectedOs = useApp((st) => st.detectedOs[s.id]);
   const st = () => useApp.getState();
   const pad = 10 + c.depth * 14;
   const state = c.stateOf(s);
@@ -432,6 +434,7 @@ function SessionRow({ s, ...c }: RowCommon & { s: Session }) {
         {selected ? <SquareCheck size={13} /> : <Square size={13} />}
       </button>
       <DeviceIcon type={s.deviceType} telnet={s.protocol === "telnet"} />
+      <OsIcon os={detectedOs || s.osProfile || (s.deviceType === "linux_server" ? "linux" : "generic")} size={12} />
       <span className="flex-1 truncate font-mono text-[12.5px] text-slate-200" dir="ltr">
         {sessionLabel(s)}
       </span>

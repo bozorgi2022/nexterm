@@ -8,6 +8,7 @@ import { applyTheme } from "../lib/themes";
 import { useApp } from "../store/useApp";
 import type { Tab } from "../types";
 import { DeviceIcon, StatusDot } from "./DeviceIcon";
+import { OsIcon } from "./OsIcon";
 import { SessionStatusBar } from "./SessionStatusBar";
 import { TerminalView } from "./TerminalView";
 
@@ -188,6 +189,7 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
         >
           <GripVertical size={14} className="text-slate-500 hover:text-cyan-400 shrink-0" />
           {session && <DeviceIcon type={session.deviceType} size={15} />}
+          <OsIcon os={tab.detectedOs || session?.osProfile || (session?.deviceType === "linux_server" ? "linux" : "generic")} size={15} />
           <span className="font-semibold text-sm text-slate-100">
             {session?.name || session?.host || "Terminal"}
           </span>

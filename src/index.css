@@ -58,9 +58,23 @@ pre {
 
 .fa,
 [dir="rtl"] {
-  font-family: var(--pt-font-fa, Vazirmatn, Tahoma, sans-serif);
+  font-family: var(--pt-font-fa, Vazirmatn, Tahoma, sans-serif) !important;
+  font-size: var(--pt-font-size-fa, 13px);
   direction: rtl;
   unicode-bidi: plaintext;
+}
+
+[dir="ltr"] {
+  font-family: var(--pt-font-en, Inter, "Segoe UI", sans-serif) !important;
+  font-size: var(--pt-font-size-en, 13px);
+}
+
+button,
+input,
+optgroup,
+select,
+textarea {
+  font-family: inherit;
 }
 
 * {
