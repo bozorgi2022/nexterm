@@ -513,11 +513,10 @@ function FolderRow({ node, forceExpand, ...c }: RowCommon & { node: FolderNode; 
 }
 
 function SessionRow({ s, ...c }: RowCommon & { s: Session }) {
-  const selected = useApp((st) => st.selection.selected.has(s.id));
+  const selected = useApp((st) => st.selection?.selected?.has(s.id) ?? false);
   const editMode = useApp((st) => st.editMode);
-  const detectedOs = useApp((st) => st.detectedOs[s.id]);
-  const activeTabs = useApp((st) => st.tabs.filter((t) => t.sessionId === s.id && t.status === "connected"));
-  const activeCount = activeTabs.length;
+  const detectedOs = useApp((st) => st.detectedOs?.[s.id]);
+  const activeCount = useApp((st) => (st.tabs || []).reduce((n, t) => n + (t.sessionId === s.id && t.status === "connected" ? 1 : 0), 0));
   const st = () => useApp.getState();
   const pad = 10 + c.depth * 14;
   const state = c.stateOf(s);
