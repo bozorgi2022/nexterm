@@ -9,6 +9,7 @@ import { api, errorMessage } from "../lib/ipc";
 import { telemetry } from "../lib/telemetry";
 import { termRegistry } from "../lib/termRegistry";
 import { getTerminalTheme } from "../lib/themes";
+import { TERMINAL_FONTS } from "../lib/fonts";
 import { useApp } from "../store/useApp";
 import type { Tab, TermEvent } from "../types";
 import type { DetectedOs } from "./OsIcon";
@@ -73,11 +74,12 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
   // Create the terminal once.
   useEffect(() => {
     if (!ready) return;
+    const initialFontId = useApp.getState().settings.terminalFont || "JetBrains Mono";
+    const initialMatch = TERMINAL_FONTS.find((f) => f.id === initialFontId) || TERMINAL_FONTS[0];
+
     const term = new Terminal({
-      fontFamily: useApp.getState().settings.terminalFont
-        ? `"${useApp.getState().settings.terminalFont}", "JetBrains Mono", Consolas, monospace`
-        : '"JetBrains Mono", "Cascadia Mono", Consolas, monospace',
-      fontSize: useApp.getState().settings.fontSize,
+      fontFamily: initialMatch.fontFamily,
+      fontSize: useApp.getState().settings.fontSize || 14,
       lineHeight: 1.15,
       cursorBlink: true,
       allowTransparency: false,
@@ -133,6 +135,20 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       },
       paste: (t) => term.paste(t),
       clear: () => term.clear(),
+      updateTypography: (family: string, size?: number) => {
+        try {
+          if (family) term.options.fontFamily = family;
+          if (size) term.options.fontSize = size;
+          // Invalidate render cache and force full redraw
+          const core = (term as unknown as { _core?: { _renderService?: { clear(): void } } })._core;
+          core?._renderService?.clear();
+          (term as unknown as { clearTextureAtlas?(): void }).clearTextureAtlas?.();
+          term.refresh(0, term.rows - 1);
+          fit.fit();
+        } catch {
+          /* ignore */
+        }
+      },
       detector,
     });
 
@@ -260,9 +276,16 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
 
   useEffect(() => {
     if (termRef.current) {
+      const match = TERMINAL_FONTS.find((f) => f.id === terminalFont) || TERMINAL_FONTS[0];
       termRef.current.options.fontSize = fontSize;
-      if (terminalFont) {
-        termRef.current.options.fontFamily = `"${terminalFont}", "JetBrains Mono", Consolas, monospace`;
+      termRef.current.options.fontFamily = match.fontFamily;
+      try {
+        const core = (termRef.current as unknown as { _core?: { _renderService?: { clear(): void } } })._core;
+        core?._renderService?.clear();
+        (termRef.current as unknown as { clearTextureAtlas?(): void }).clearTextureAtlas?.();
+        termRef.current.refresh(0, termRef.current.rows - 1);
+      } catch {
+        /* ignore */
       }
       termRegistry.get(tab.id)?.fit();
     }

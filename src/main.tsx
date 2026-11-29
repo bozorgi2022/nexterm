@@ -18,6 +18,16 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "@fontsource/fira-code/400.css";
 import "@fontsource/fira-code/600.css";
+import "@fontsource/cascadia-code/400.css";
+import "@fontsource/cascadia-code/600.css";
+import "@fontsource/source-code-pro/400.css";
+import "@fontsource/source-code-pro/600.css";
+import "@fontsource/space-mono/400.css";
+import "@fontsource/space-mono/700.css";
+import "@fontsource/inconsolata/400.css";
+import "@fontsource/inconsolata/700.css";
+import "@fontsource/ubuntu-mono/400.css";
+import "@fontsource/ubuntu-mono/700.css";
 
 import "@xterm/xterm/css/xterm.css";
 import "./index.css";

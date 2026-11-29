@@ -6,6 +6,7 @@ export interface TermHandle {
   fit(): void;
   paste(text: string): void;
   clear(): void;
+  updateTypography?(fontFamily: string, fontSize?: number): void;
   detector: ExitDetector;
 }
 
@@ -25,6 +26,15 @@ export const termRegistry = {
   },
   fitAll() {
     handles.forEach((h) => h.fit());
+  },
+  updateTypographyAll(fontFamily: string, fontSize?: number) {
+    handles.forEach((h) => {
+      try {
+        h.updateTypography?.(fontFamily, fontSize);
+      } catch (err) {
+        console.warn("Failed to update typography for terminal:", err);
+      }
+    });
   },
   setDimensions(cols: number, rows: number) {
     if (cols >= 40 && rows >= 10) {

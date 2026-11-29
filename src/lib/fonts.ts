@@ -35,12 +35,14 @@ export const ENGLISH_FONTS: FontOption[] = [
 ];
 
 export const TERMINAL_FONTS: FontOption[] = [
-  { id: "JetBrains Mono", name: "JetBrains Mono (Default)", fontFamily: '"JetBrains Mono", monospace' },
-  { id: "Cascadia Mono", name: "Cascadia Mono", fontFamily: '"Cascadia Mono", Consolas, monospace' },
-  { id: "Fira Code", name: "Fira Code", fontFamily: '"Fira Code", monospace' },
-  { id: "Consolas", name: "Consolas", fontFamily: 'Consolas, "Courier New", monospace' },
-  { id: "Source Code Pro", name: "Source Code Pro", fontFamily: '"Source Code Pro", monospace' },
-  { id: "monospace", name: "System Monospace", fontFamily: 'monospace' },
+  { id: "JetBrains Mono", name: "JetBrains Mono (پیش‌فرض)", fontFamily: '"JetBrains Mono", monospace' },
+  { id: "Fira Code", name: "Fira Code (لیگاچور و نمادها)", fontFamily: '"Fira Code", monospace' },
+  { id: "Cascadia Code", name: "Cascadia Code (مایکروسافت)", fontFamily: '"Cascadia Code", monospace' },
+  { id: "Source Code Pro", name: "Source Code Pro (ادوبی)", fontFamily: '"Source Code Pro", monospace' },
+  { id: "Space Mono", name: "Space Mono (هندسی متمایز)", fontFamily: '"Space Mono", monospace' },
+  { id: "Inconsolata", name: "Inconsolata (کلاسیک خوانا)", fontFamily: 'Inconsolata, monospace' },
+  { id: "Ubuntu Mono", name: "Ubuntu Mono (اوبونتو)", fontFamily: '"Ubuntu Mono", monospace' },
+  { id: "monospace", name: "پیش‌فرض سیستم (System Monospace)", fontFamily: 'monospace' },
 ];
 
 /**
@@ -80,12 +82,19 @@ export function applyTypography(settings: Partial<Settings>) {
     document.body.style.fontSize = `${sizeEn}px`;
   }
 
-  // Refit terminals if font sizes changed
-  setTimeout(() => {
+  // Update all live terminals with the chosen terminal font & size
+  const syncTerminals = () => {
     try {
+      termRegistry.updateTypographyAll(termMatch.fontFamily, settings.fontSize || 14);
       termRegistry.fitAll();
     } catch {
       /* ignore */
     }
-  }, 50);
+  };
+
+  syncTerminals();
+  if (typeof document !== "undefined" && document.fonts) {
+    document.fonts.ready.then(syncTerminals).catch(() => {});
+  }
+  setTimeout(syncTerminals, 60);
 }
