@@ -84,7 +84,6 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
   const [password, setPassword] = useState("");
   const [keyPath, setKeyPath] = useState("");
   const [passphrase, setPassphrase] = useState("");
-  const [tagText, setTagText] = useState(d.tags.join(", "));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ports, setPorts] = useState<PortInfo[]>([]);
@@ -142,7 +141,7 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
         ...d,
         host: d.host.trim(),
         name: d.name.trim() || d.host.trim(),
-        tags: tagText.split(/[,;]/).map((t) => t.trim()).filter(Boolean),
+        tags: d.tags ?? [],
       };
 
       if (!saveToVault) {
@@ -540,11 +539,6 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
             <div className="col-span-2">
               <Field label={t("role")}>
                 <input className="input" value={d.role} onChange={(e) => set("role", e.target.value)} placeholder="Distribution switch" />
-              </Field>
-            </div>
-            <div className="col-span-6">
-              <Field label={t("tags")}>
-                <input className="input" value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="datacenter, core, cisco" />
               </Field>
             </div>
           </div>

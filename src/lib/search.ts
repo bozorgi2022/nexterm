@@ -13,10 +13,14 @@ export const CATEGORIES: { id: Category; label: string; types: DeviceType[] }[] 
   { id: "router", label: "Router / Firewall", types: ["router_firewall", "mikrotik"] },
 ];
 
-/** Text shown for a session: `IP (description / unit / floor / role)`. */
+/** Text shown for a session: `DisplayName` or `IP (description / unit / floor / role)`. */
 export function sessionLabel(s: Session): string {
+  const name = s.name?.trim();
+  if (name && name !== s.host) {
+    return name;
+  }
   const meta = [s.description, s.unit, s.floor, s.role].map((x) => x?.trim()).filter(Boolean);
-  return meta.length ? `${s.host} (${meta.join(" / ")})` : s.host;
+  return meta.length ? `${name || s.host} (${meta.join(" / ")})` : (name || s.host);
 }
 
 /** Whitespace-separated terms must all match (AND) somewhere in the session's searchable fields. */

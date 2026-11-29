@@ -1,7 +1,6 @@
 import { ArrowDownUp, Clock, FolderPlus, KeyRound, Plus, Radio, ShieldCheck, Terminal, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLang, useT, type Key } from "../lib/i18n";
-import { sessionLabel } from "../lib/search";
 import { recentSessions } from "../lib/tree";
 import { APP_VERSION } from "../lib/version";
 import { useApp } from "../store/useApp";
@@ -80,7 +79,12 @@ export function HomeScreen() {
                     <DeviceIcon type={s.deviceType} size={14} telnet={s.protocol === "telnet"} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12.5px] text-slate-200">{s.name || s.host}</span>
-                      <span className="block truncate font-mono text-[11px] text-slate-500">{sessionLabel(s)}</span>
+                      <span className="block truncate font-mono text-[11px] text-slate-500">
+                        {s.host}
+                        {[s.description, s.unit, s.floor, s.role].some((x) => x?.trim())
+                          ? ` (${[s.description, s.unit, s.floor, s.role].map((x) => x?.trim()).filter(Boolean).join(" / ")})`
+                          : ""}
+                      </span>
                     </span>
                     <span className={`shrink-0 text-[10.5px] text-slate-500 ${fa ? "fa" : ""}`}>{ago(s.lastConnectedAt ?? 0, fa)}</span>
                   </button>
