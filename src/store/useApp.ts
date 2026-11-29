@@ -7,6 +7,7 @@ import type { SelectionState } from "../lib/selection";
 import { termRegistry } from "../lib/termRegistry";
 import { telemetry } from "../lib/telemetry";
 import { applyTheme } from "../lib/themes";
+import { applyTypography } from "../lib/fonts";
 import type {
   CredentialMeta,
   Folder,
@@ -88,6 +89,11 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "navy",
   twoFactorEnabled: false,
   twoFactorSecret: null,
+  fontFa: "Vazirmatn",
+  fontSizeFa: 13,
+  fontEn: "Inter",
+  fontSizeEn: 13,
+  terminalFont: "JetBrains Mono",
 };
 
 export const paneCount = (l: Layout) => (l === "single" ? 1 : l === "grid" ? 4 : 2);
@@ -248,6 +254,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (patch.theme) {
       applyTheme(patch.theme);
     }
+    applyTypography(next);
     try {
       await api.settingsSet(next);
     } catch (e) {

@@ -1,8 +1,9 @@
-import { Check, Copy, FolderOpen, KeyRound, Palette, Settings, ShieldCheck } from "lucide-react";
+import { Check, Copy, FolderOpen, KeyRound, Palette, Settings, ShieldCheck, Type } from "lucide-react";
 import { useState } from "react";
 import { api, errorMessage } from "../../lib/ipc";
 import { useT } from "../../lib/i18n";
 import { THEMES } from "../../lib/themes";
+import { ENGLISH_FONTS, PERSIAN_FONTS, TERMINAL_FONTS } from "../../lib/fonts";
 import { generateTotpSecret, verifyTotp } from "../../lib/totp";
 import { APP_VERSION } from "../../lib/version";
 import { useApp } from "../../store/useApp";
@@ -296,13 +297,180 @@ export function SettingsDialog() {
           </div>
         </section>
 
+        {/* Typography & Fonts Section */}
+        <section className="rounded-lg border border-navy-700 bg-navy-950/40 p-3.5 space-y-4">
+          <div className="flex items-center gap-2 text-cyan-300">
+            <Type size={16} />
+            <h3 className="text-[13px] font-bold text-slate-100">{t("typographyTitle")}</h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Persian Font & Size */}
+            <div className="space-y-2.5 rounded-lg border border-navy-800 bg-navy-900/60 p-3" dir="rtl">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold text-slate-200">{t("persianFontLabel")}</span>
+                <span className="font-mono text-[11px] text-cyan-400 font-bold">{settings.fontSizeFa ?? 13}px</span>
+              </div>
+
+              <select
+                className="input cursor-pointer"
+                value={settings.fontFa ?? "Vazirmatn"}
+                onChange={(e) => st().updateSettings({ fontFa: e.target.value })}
+              >
+                {PERSIAN_FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+
+              <div className="space-y-1">
+                <label className="text-[11px] text-slate-400">{t("persianFontSize")}</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={11}
+                    max={20}
+                    step={1}
+                    value={settings.fontSizeFa ?? 13}
+                    onChange={(e) => st().updateSettings({ fontSizeFa: Number(e.target.value) })}
+                    className="flex-1 accent-cyan-400 h-1.5 bg-navy-700 rounded-lg cursor-pointer"
+                  />
+                  <input
+                    type="number"
+                    min={11}
+                    max={20}
+                    value={settings.fontSizeFa ?? 13}
+                    onChange={(e) => st().updateSettings({ fontSizeFa: Math.min(20, Math.max(11, Number(e.target.value))) })}
+                    className="input w-16 text-center py-1 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Live Preview Persian */}
+              <div
+                className="rounded-md border border-navy-700/80 bg-navy-950/80 p-2.5 text-slate-200 transition-all select-none"
+                style={{
+                  fontFamily: PERSIAN_FONTS.find((f) => f.id === (settings.fontFa ?? "Vazirmatn"))?.fontFamily,
+                  fontSize: `${settings.fontSizeFa ?? 13}px`,
+                }}
+              >
+                {t("persianPreviewText")}
+              </div>
+            </div>
+
+            {/* English Font & Size */}
+            <div className="space-y-2.5 rounded-lg border border-navy-800 bg-navy-900/60 p-3" dir="ltr">
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-semibold text-slate-200">{t("englishFontLabel")}</span>
+                <span className="font-mono text-[11px] text-cyan-400 font-bold">{settings.fontSizeEn ?? 13}px</span>
+              </div>
+
+              <select
+                className="input cursor-pointer"
+                value={settings.fontEn ?? "Inter"}
+                onChange={(e) => st().updateSettings({ fontEn: e.target.value })}
+              >
+                {ENGLISH_FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+
+              <div className="space-y-1">
+                <label className="text-[11px] text-slate-400">{t("englishFontSize")}</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={11}
+                    max={20}
+                    step={1}
+                    value={settings.fontSizeEn ?? 13}
+                    onChange={(e) => st().updateSettings({ fontSizeEn: Number(e.target.value) })}
+                    className="flex-1 accent-cyan-400 h-1.5 bg-navy-700 rounded-lg cursor-pointer"
+                  />
+                  <input
+                    type="number"
+                    min={11}
+                    max={20}
+                    value={settings.fontSizeEn ?? 13}
+                    onChange={(e) => st().updateSettings({ fontSizeEn: Math.min(20, Math.max(11, Number(e.target.value))) })}
+                    className="input w-16 text-center py-1 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Live Preview English */}
+              <div
+                className="rounded-md border border-navy-700/80 bg-navy-950/80 p-2.5 text-slate-200 transition-all select-none"
+                style={{
+                  fontFamily: ENGLISH_FONTS.find((f) => f.id === (settings.fontEn ?? "Inter"))?.fontFamily,
+                  fontSize: `${settings.fontSizeEn ?? 13}px`,
+                }}
+              >
+                {t("englishPreviewText")}
+              </div>
+            </div>
+          </div>
+
+          {/* Terminal Font Family & Size */}
+          <div className="rounded-lg border border-navy-800 bg-navy-900/60 p-3 space-y-2.5" dir="ltr">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-slate-200">{t("terminalFontLabel")}</span>
+              <span className="font-mono text-[11px] text-emerald-400 font-bold">{settings.fontSize ?? 14}px</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select
+                className="input cursor-pointer font-mono text-xs"
+                value={settings.terminalFont ?? "JetBrains Mono"}
+                onChange={(e) => st().updateSettings({ terminalFont: e.target.value })}
+              >
+                {TERMINAL_FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={10}
+                  max={28}
+                  step={1}
+                  value={settings.fontSize ?? 14}
+                  onChange={(e) => st().updateSettings({ fontSize: Number(e.target.value) })}
+                  className="flex-1 accent-emerald-400 h-1.5 bg-navy-700 rounded-lg cursor-pointer"
+                />
+                <input
+                  type="number"
+                  min={10}
+                  max={28}
+                  value={settings.fontSize ?? 14}
+                  onChange={(e) => st().updateSettings({ fontSize: Math.min(28, Math.max(10, Number(e.target.value))) })}
+                  className="input w-16 text-center py-1 text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div
+              className="rounded-md border border-navy-700/80 bg-navy-950/90 p-2.5 text-emerald-300 font-mono select-none"
+              style={{
+                fontFamily: TERMINAL_FONTS.find((f) => f.id === (settings.terminalFont ?? "JetBrains Mono"))?.fontFamily,
+                fontSize: `${settings.fontSize ?? 14}px`,
+              }}
+            >
+              # ssh cisco-core-01 &middot; 10.0.0.1:22 [AES-256-GCM] up 14d 6h
+            </div>
+          </div>
+        </section>
+
         {/* Terminal & Behavior */}
         <section>
           <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-slate-400">{t("appearanceTitle")}</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={t("fontSizeLabel")}>
-              <input className="input" type="number" min={9} max={28} value={settings.fontSize} onChange={(e) => st().updateSettings({ fontSize: Math.min(28, Math.max(9, Number(e.target.value))) })} />
-            </Field>
+          <div className="grid grid-cols-1 gap-3">
             <Field label="Reachability check interval (seconds, 0 = off)">
               <input className="input" type="number" min={0} value={settings.probeIntervalSecs} onChange={(e) => st().updateSettings({ probeIntervalSecs: Math.max(0, Number(e.target.value)) })} />
             </Field>

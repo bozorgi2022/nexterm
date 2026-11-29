@@ -52,6 +52,11 @@ pub struct Settings {
     pub theme: String,
     pub two_factor_enabled: bool,
     pub two_factor_secret: Option<String>,
+    pub font_fa: Option<String>,
+    pub font_size_fa: Option<u16>,
+    pub font_en: Option<String>,
+    pub font_size_en: Option<u16>,
+    pub terminal_font: Option<String>,
 }
 
 impl Default for Settings {
@@ -74,6 +79,11 @@ impl Default for Settings {
             theme: "navy".into(),
             two_factor_enabled: false,
             two_factor_secret: None,
+            font_fa: Some("Vazirmatn".into()),
+            font_size_fa: Some(13),
+            font_en: Some("Inter".into()),
+            font_size_en: Some(13),
+            terminal_font: Some("JetBrains Mono".into()),
         }
     }
 }

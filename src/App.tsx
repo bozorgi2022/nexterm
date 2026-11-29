@@ -18,6 +18,7 @@ import { Toasts } from "./components/Toasts";
 import { Toolbar } from "./components/Toolbar";
 import { api, errorMessage } from "./lib/ipc";
 import { applyTheme } from "./lib/themes";
+import { applyTypography } from "./lib/fonts";
 import { useApp } from "./store/useApp";
 import type { AuthPrompt, BackupSummary, HostKeyPrompt, SftpProgress } from "./types";
 import { BulkRunDialog } from "./components/dialogs/BulkRunDialog";
@@ -68,6 +69,7 @@ export default function App() {
   const tabs = useApp((s) => s.tabs);
   const dialogs = useApp((s) => s.dialogs);
   const sessions = useApp((s) => s.workspace.sessions);
+  const settings = useApp((s) => s.settings);
   const probeSecs = useApp((s) => s.settings.probeIntervalSecs);
   const theme = useApp((s) => s.settings.theme);
   const [sidebarW, setSidebarW] = useState(() => Number(localStorageGet("pt.sidebarW")) || 340);
@@ -78,6 +80,11 @@ export default function App() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  // Sync typography
+  useEffect(() => {
+    applyTypography(settings);
+  }, [settings.fontFa, settings.fontSizeFa, settings.fontEn, settings.fontSizeEn, settings.language]);
 
   // Boot + backend events.
   useEffect(() => {

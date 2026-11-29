@@ -23,6 +23,7 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
   const fitRef = useRef<FitAddon | null>(null);
   const connRef = useRef<string | null>(null);
   const fontSize = useApp((s) => s.settings.fontSize);
+  const terminalFont = useApp((s) => s.settings.terminalFont);
   const theme = useApp((s) => s.settings.theme);
 
   // If tab is visible on initial mount, initialize immediately (0ms).
@@ -50,7 +51,9 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
   useEffect(() => {
     if (!ready) return;
     const term = new Terminal({
-      fontFamily: '"JetBrains Mono", "Cascadia Mono", Consolas, monospace',
+      fontFamily: useApp.getState().settings.terminalFont
+        ? `"${useApp.getState().settings.terminalFont}", "JetBrains Mono", Consolas, monospace`
+        : '"JetBrains Mono", "Cascadia Mono", Consolas, monospace',
       fontSize: useApp.getState().settings.fontSize,
       lineHeight: 1.15,
       cursorBlink: true,
@@ -219,9 +222,12 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
   useEffect(() => {
     if (termRef.current) {
       termRef.current.options.fontSize = fontSize;
+      if (terminalFont) {
+        termRef.current.options.fontFamily = `"${terminalFont}", "JetBrains Mono", Consolas, monospace`;
+      }
       termRegistry.get(tab.id)?.fit();
     }
-  }, [fontSize, tab.id]);
+  }, [fontSize, terminalFont, tab.id]);
 
   useEffect(() => {
     if (!visible || !termRef.current) return;

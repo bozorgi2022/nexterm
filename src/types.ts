@@ -163,6 +163,11 @@ export interface Settings {
   theme?: string;
   twoFactorEnabled?: boolean;
   twoFactorSecret?: string | null;
+  fontFa?: string;
+  fontSizeFa?: number;
+  fontEn?: string;
+  fontSizeEn?: number;
+  terminalFont?: string;
 }
 
 export interface CommandOutput {

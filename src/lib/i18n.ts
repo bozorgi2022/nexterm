@@ -292,6 +292,18 @@ const en = {
   diskUsage: "Disk",
   uptime: "Uptime",
   loggedUsers: "Users",
+
+  // Typography & Fonts
+  typographyTitle: "Typography & Fonts",
+  persianFontLabel: "Persian Font Family",
+  persianFontSize: "Persian Font Size (px)",
+  englishFontLabel: "English Font Family",
+  englishFontSize: "English Font Size (px)",
+  terminalFontLabel: "Terminal Font Family",
+  terminalFontSize: "Terminal Font Size (px)",
+  fontPreview: "Live Preview",
+  persianPreviewText: "پیش‌نمایش فونت: اتصال امن به سرور لینوکس و تجهیزات سیسکو و میکروتیک",
+  englishPreviewText: "English Preview: Core-Switch# show interface status connected 10Gbps",
 };
 
 export type Key = keyof typeof en;
@@ -586,6 +598,18 @@ const fa: Record<Key, string> = {
   diskUsage: "فضای دیسک",
   uptime: "مدت فعالیت",
   loggedUsers: "کاربران",
+
+  // Typography & Fonts
+  typographyTitle: "فونت و اندازه متون",
+  persianFontLabel: "فونت زبان فارسی",
+  persianFontSize: "اندازه فونت فارسی (پیکسل)",
+  englishFontLabel: "فونت زبان انگلیسی",
+  englishFontSize: "اندازه فونت انگلیسی (پیکسل)",
+  terminalFontLabel: "فونت خط فرمان و ترمینال",
+  terminalFontSize: "اندازه فونت ترمینال (پیکسل)",
+  fontPreview: "پیش‌نمایش زنده",
+  persianPreviewText: "پیش‌نمایش فونت: اتصال امن به سرور لینوکس و تجهیزات سیسکو و میکروتیک",
+  englishPreviewText: "English Preview: Core-Switch# show interface status connected 10Gbps",
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { en, fa };
