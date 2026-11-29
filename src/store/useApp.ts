@@ -357,6 +357,10 @@ export const useApp = create<AppStore>((set, get) => ({
       if (activeTabId === id) activeTabId = tabs[Math.min(idx, tabs.length - 1)]?.id ?? null;
       return { tabs, panes, activeTabId };
     });
+    const nextActive = get().activeTabId;
+    if (nextActive) {
+      setTimeout(() => termRegistry.get(nextActive)?.focus(), 30);
+    }
   },
 
   closeAllTabs() {

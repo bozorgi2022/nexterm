@@ -98,12 +98,22 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
     termRef.current = term;
     fitRef.current = fit;
 
-    // Copy on Ctrl+Shift+C, paste on Ctrl+Shift+V (Ctrl+C stays SIGINT), Ctrl+Tab / Ctrl+Shift+Tab navigation
+    // Copy on Ctrl+Shift+C, paste on Ctrl+Shift+V (Ctrl+C stays SIGINT), Ctrl+Tab / Ctrl+Shift+Tab navigation, Ctrl+W close tab
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
       if (e.ctrlKey && (e.code === "Tab" || e.key === "Tab")) {
         // Prevent xterm from sending Tab (\t) to SSH session.
         // The global window keydown listener in Toolbar handles tab switching once.
+        return false;
+      }
+      if ((e.ctrlKey || e.metaKey) && (e.code === "KeyW" || e.key === "w" || e.key === "W") && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (tab.id.startsWith("popout-")) {
+          void api.closeCurrentWindow();
+        } else {
+          useApp.getState().closeTab(tab.id);
+        }
         return false;
       }
       if (e.ctrlKey && e.shiftKey && e.code === "KeyC") {

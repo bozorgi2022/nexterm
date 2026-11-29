@@ -71,6 +71,7 @@ export function Toolbar() {
 
   useEffect(() => {
     let lastTabSwitch = 0;
+    let lastTabClose = 0;
     const h = (e: KeyboardEvent) => {
       if (e.key === "F11") {
         e.preventDefault();
@@ -89,6 +90,19 @@ export function Toolbar() {
           st().prevTab();
         } else {
           st().nextTab();
+        }
+      }
+      if ((e.ctrlKey || e.metaKey) && (e.code === "KeyW" || e.key === "w" || e.key === "W") && !e.shiftKey && !e.altKey) {
+        const hasOpenDialog = Object.values(st().dialogs).some(Boolean) || st().prompts.length > 0;
+        if (!hasOpenDialog) {
+          e.preventDefault();
+          const now = Date.now();
+          if (now - lastTabClose < 150) return;
+          lastTabClose = now;
+          const activeTabId = st().activeTabId;
+          if (activeTabId) {
+            st().closeTab(activeTabId);
+          }
         }
       }
     };
