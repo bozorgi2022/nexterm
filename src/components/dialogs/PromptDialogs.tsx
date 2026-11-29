@@ -1,5 +1,6 @@
 import { KeyRound, ShieldAlert, ShieldQuestion } from "lucide-react";
 import { useState } from "react";
+import { api } from "../../lib/ipc";
 import { useT } from "../../lib/i18n";
 import { useApp } from "../../store/useApp";
 import type { AuthPrompt, HostKeyPrompt } from "../../types";
@@ -107,7 +108,55 @@ function AuthDialog({ p }: { p: AuthPrompt }) {
   const resolve = useApp((s) => s.resolvePrompt);
   const t = useT();
   const [values, setValues] = useState<string[]>(p.prompts.map(() => ""));
-  const submit = () => {
+  const [saveToSession, setSaveToSession] = useState(true);
+
+  const submit = async () => {
+    if (saveToSession) {
+      try {
+        const st = useApp.getState();
+        const tab = st.tabs.find((t) => t.connId === p.connId);
+        const session = tab ? st.workspace.sessions.find((s) => s.id === tab.sessionId) : null;
+        if (session) {
+          let username = session.username;
+          let password = "";
+          p.prompts.forEach((q, idx) => {
+            const val = values[idx]?.trim() || "";
+            if (/user|login/i.test(q.prompt)) {
+              if (val) username = val;
+            } else if (!q.echo || /pass/i.test(q.prompt)) {
+              if (val) password = val;
+            }
+          });
+
+          if (password || username) {
+            const existingCred = st.credentials.find((c) => c.id === session.credentialId);
+            const privateCred = existingCred && !existingCred.shared ? existingCred : undefined;
+            const meta = await api.credentialSave({
+              id: privateCred?.id ?? "",
+              name: `${session.name} (${session.host || "host"})`,
+              username: username || session.username,
+              password: password || undefined,
+              shared: false,
+              notes: `Auto-saved private credential for ${session.host}`,
+            });
+            const updated = {
+              ...session,
+              username: username || session.username,
+              credentialId: meta.id,
+              authMethod: session.protocol === "ssh" ? ("password" as const) : session.authMethod,
+            };
+            await st.saveWorkspace({
+              ...st.workspace,
+              sessions: st.workspace.sessions.map((s) => (s.id === session.id ? updated : s)),
+            });
+            await st.refreshCredentials();
+          }
+        }
+      } catch (err) {
+        console.warn("Could not save credentials from prompt:", err);
+      }
+    }
+
     void resolve(p.id, true, values);
     setValues(values.map(() => ""));
   };
@@ -150,6 +199,17 @@ function AuthDialog({ p }: { p: AuthPrompt }) {
           </label>
         ))}
         <button type="submit" className="hidden" />
+        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+          <input
+            type="checkbox"
+            className="rounded border-navy-600 bg-navy-900 text-cyan-400 focus:ring-0 cursor-pointer"
+            checked={saveToSession}
+            onChange={(e) => setSaveToSession(e.target.checked)}
+          />
+          <span className="text-cyan-200 font-medium">
+            {t("saveToVaultAutoLogin")}
+          </span>
+        </label>
         <p className="text-[11px] text-slate-500">{t("authNotSavedNote")}</p>
       </form>
     </Modal>

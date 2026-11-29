@@ -76,14 +76,10 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
 
   const [mode, setMode] = useState<CredMode>(() => {
     if (d.credentialId) return existingCred?.shared ? "profile" : "private";
-    if (session || effectiveCredential(workspace, d).id) return "none";
     return "private";
   });
 
-  const [saveToVault, setSaveToVault] = useState<boolean>(() => {
-    if (session) return Boolean(session.credentialId);
-    return true;
-  });
+  const [saveToVault, setSaveToVault] = useState<boolean>(true);
 
   const [password, setPassword] = useState("");
   const [keyPath, setKeyPath] = useState("");
@@ -151,40 +147,43 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
 
       if (!saveToVault) {
         next.credentialId = null;
-      } else {
-        if (mode === "none") {
-          next.credentialId = null;
-        } else if (mode === "profile") {
-          const pCred = credentials.find((c) => c.id === d.credentialId);
-          if (pCred) {
-            if (!next.username && pCred.username) {
-              next.username = pCred.username;
-            }
-            if (pCred.hasPrivateKey) {
-              next.authMethod = "public_key";
-            } else if (next.authMethod !== "keyboard_interactive" && next.authMethod !== "pty_interactive") {
-              next.authMethod = "password";
-            }
+      } else if (tab === "quick" || mode === "private") {
+        // In Quick tab or explicit Private mode, save/update private credential in vault
+        if (password || keyPath || passphrase || next.username || privateCred) {
+          const meta = await api.credentialSave({
+            id: privateCred?.id ?? "",
+            name: `${next.name} (${next.host || "host"})`,
+            username: next.username,
+            password: password || undefined,
+            privateKeyPath: keyPath || undefined,
+            passphrase: passphrase || undefined,
+            shared: false,
+            notes: `Private credential for ${next.host}`,
+          });
+          next = { ...next, credentialId: meta.id };
+          if (password && next.protocol === "ssh") {
+            next.authMethod = "password";
           }
-        } else if (mode === "private" || tab === "quick") {
-          const needsWrite = !privateCred || password || keyPath || passphrase || (privateCred.username !== next.username && next.username);
-          if (needsWrite && (password || keyPath || next.username)) {
-            const meta = await api.credentialSave({
-              id: privateCred?.id ?? "",
-              name: `${next.name} (${next.host || "host"})`,
-              username: next.username,
-              password: password || undefined,
-              privateKeyPath: keyPath || undefined,
-              passphrase: passphrase || undefined,
-              shared: false,
-              notes: `Private credential for ${next.host}`,
-            });
-            next = { ...next, credentialId: meta.id };
-            await st().refreshCredentials();
-          } else if (privateCred) {
-            next.credentialId = privateCred.id;
-          }
+          await st().refreshCredentials();
         }
+      } else if (mode === "profile") {
+        const pCred = credentials.find((c) => c.id === d.credentialId);
+        if (pCred) {
+          next.credentialId = pCred.id;
+          if (!next.username && pCred.username) {
+            next.username = pCred.username;
+          }
+          if (pCred.hasPrivateKey) {
+            next.authMethod = "public_key";
+          } else if (next.authMethod !== "keyboard_interactive" && next.authMethod !== "pty_interactive") {
+            next.authMethod = "password";
+          }
+        } else {
+          next.credentialId = null;
+        }
+      } else {
+        // mode === "none" (explicitly selected in Advanced tab)
+        next.credentialId = null;
       }
 
       const ws = st().workspace;
@@ -344,14 +343,28 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
                 <input className="input" value={d.username} onChange={(e) => set("username", e.target.value)} placeholder="admin / root" />
               </Field>
 
-              <Field label={t("password")}>
+              <Field
+                label={t("password")}
+                hint={
+                  privateCred?.hasPassword ? (
+                    <span className="text-[10px] text-emerald-400 font-normal">
+                      ✓ رمز عبور ذخیره‌شده
+                    </span>
+                  ) : undefined
+                }
+              >
                 <input
                   className="input"
                   type="password"
                   autoComplete="new-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={privateCred?.hasPassword ? "••••••••" : ""}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (e.target.value && !saveToVault) {
+                      setSaveToVault(true);
+                    }
+                  }}
+                  placeholder={privateCred?.hasPassword ? "•••••••• (برای تغییر وارد کنید)" : "رمز عبور..."}
                 />
               </Field>
             </div>
@@ -361,7 +374,7 @@ export function SessionEditor({ session, folderId }: { session: Session | null; 
               <label className="flex items-start gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 rounded border-navy-600 bg-navy-900 text-cyan-400 focus:ring-0"
+                  className="mt-0.5 h-4 w-4 rounded border-navy-600 bg-navy-900 text-cyan-400 focus:ring-0 cursor-pointer"
                   checked={saveToVault}
                   onChange={(e) => setSaveToVault(e.target.checked)}
                 />
