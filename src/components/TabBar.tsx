@@ -1,10 +1,82 @@
-import { ExternalLink, Trash2, X } from "lucide-react";
+import { ArrowRightToLine, Copy, ExternalLink, Layers, Palette, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../lib/i18n";
 import { api, errorMessage } from "../lib/ipc";
 import { useApp, visiblePanes } from "../store/useApp";
+import type { Tab } from "../types";
+import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { DeviceIcon, StatusDot } from "./DeviceIcon";
+import { Modal } from "./Modal";
 import { OsIcon } from "./OsIcon";
+
+const TAB_PALETTE = [
+  { name: "Cyan", value: "#06b6d4" },
+  { name: "Emerald", value: "#10b981" },
+  { name: "Amber", value: "#f59e0b" },
+  { name: "Orange", value: "#f97316" },
+  { name: "Rose", value: "#f43f5e" },
+  { name: "Purple", value: "#8b5cf6" },
+  { name: "Blue", value: "#3b82f6" },
+  { name: "Teal", value: "#14b8a6" },
+  { name: "Pink", value: "#ec4899" },
+  { name: "Indigo", value: "#6366f1" },
+];
+
+function TabColorModal({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  const st = useApp.getState;
+  const selectColor = (c: string | null) => {
+    st().updateTab(tab.id, { color: c });
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={`تنظیم رنگ تب (Set Tab Color) — ${tab.title}`}
+      icon={<Palette size={16} className="text-cyan-400" />}
+      onClose={onClose}
+      width="max-w-md"
+      footer={
+        <div className="flex w-full items-center justify-between">
+          <button
+            type="button"
+            className="btn text-xs text-slate-400 hover:text-red-300"
+            onClick={() => selectColor(null)}
+          >
+            حذف رنگ (Default)
+          </button>
+          <button type="button" className="btn" onClick={onClose}>
+            بستن
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-xs text-slate-400">یک رنگ برای متمایز کردن این تب انتخاب کنید:</p>
+        <div className="grid grid-cols-5 gap-3">
+          {TAB_PALETTE.map((p) => {
+            const isSelected = tab.color === p.value;
+            return (
+              <button
+                key={p.value}
+                type="button"
+                onClick={() => selectColor(p.value)}
+                className={`group flex flex-col items-center gap-1.5 rounded-lg border p-2 transition hover:scale-105 ${
+                  isSelected ? "border-white bg-navy-800 shadow-md" : "border-navy-700 bg-navy-850 hover:border-slate-500"
+                }`}
+              >
+                <span
+                  className="h-6 w-6 rounded-full shadow-inner ring-2 ring-white/10 group-hover:ring-white/40 transition"
+                  style={{ backgroundColor: p.value, boxShadow: `0 0 10px ${p.value}60` }}
+                />
+                <span className="text-[11px] text-slate-300">{p.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 /** Multi-row wrapping "pill" tabs — never scrolls horizontally. Supports drag-to-detach and popout. */
 export function TabBar() {
@@ -18,6 +90,8 @@ export function TabBar() {
   const st = useApp.getState;
 
   const [isDropTarget, setIsDropTarget] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; tab: Tab; index: number } | null>(null);
+  const [colorModalTab, setColorModalTab] = useState<Tab | null>(null);
   const [dragState, setDragState] = useState<{
     tabId: string;
     startX: number;
@@ -29,6 +103,57 @@ export function TabBar() {
 
   if (!tabs.length) return null;
   const shown = new Set(visiblePanes({ layout, panes, tabs, activeTabId }).filter(Boolean));
+
+  const tabMenuItems = (tab: Tab, index: number): (MenuItem | "sep")[] => [
+    {
+      label: "Duplicate Tab / تکثیر تب",
+      icon: <Copy size={13} />,
+      onClick: () => {
+        st().openSessions([tab.sessionId], undefined, tab.customUsername || undefined);
+      },
+    },
+    {
+      label: "Set Tab Color… / تنظیم رنگ تب",
+      icon: <Palette size={13} />,
+      onClick: () => {
+        setColorModalTab(tab);
+      },
+    },
+    "sep",
+    {
+      label: "Close Tab / بستن این تب",
+      icon: <X size={13} />,
+      onClick: () => {
+        st().closeTab(tab.id);
+      },
+    },
+    {
+      label: "Close Other Tabs / بستن سایر تب‌ها",
+      icon: <Layers size={13} />,
+      disabled: tabs.length <= 1,
+      onClick: () => {
+        st().closeOtherTabs(tab.id);
+      },
+    },
+    {
+      label: "Close Tabs to the Right / بستن تب‌های سمت راست",
+      icon: <ArrowRightToLine size={13} />,
+      disabled: index >= tabs.length - 1,
+      onClick: () => {
+        const toClose = tabs.slice(index + 1);
+        toClose.forEach((t) => st().closeTab(t.id));
+      },
+    },
+    "sep",
+    {
+      label: "Close All Tabs / بستن همه تب‌ها",
+      icon: <Trash2 size={13} />,
+      danger: true,
+      onClick: () => {
+        st().closeAllTabs();
+      },
+    },
+  ];
 
   const handleMouseDown = (e: React.MouseEvent, tabIndex: number, tabId: string, sessionId: string, title: string) => {
     if (e.button === 1) {
@@ -160,18 +285,36 @@ export function TabBar() {
                 e.preventDefault();
                 e.stopPropagation();
               }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setMenu({ x: e.clientX, y: e.clientY, tab, index });
+              }}
               onAuxClick={(e) => e.button === 1 && st().closeTab(tab.id)}
               onMouseDown={(e) => handleMouseDown(e, index, tab.id, tab.sessionId, tab.title)}
-              title={`${tab.title} — ${tab.statusMessage || tab.status}${tab.excluded && multiExec ? " · excluded from MultiExec" : ""}\nDrag to reorder · Drag down to detach`}
+              title={`${tab.title} — ${tab.statusMessage || tab.status}${tab.excluded && multiExec ? " · excluded from MultiExec" : ""}\nRight-click for options · Drag to reorder · Drag down to detach`}
+              style={{
+                borderColor: tab.color ?? undefined,
+                backgroundColor: tab.color ? (active ? `${tab.color}35` : `${tab.color}15`) : undefined,
+                boxShadow: tab.color && active ? `0 0 12px ${tab.color}60` : undefined,
+              }}
               className={`group flex h-7 max-w-[240px] cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1 text-[12px] select-none transition ${
                 active
-                  ? "border-cyan-400/70 bg-cyan-500/15 text-slate-100 font-medium shadow-glow"
+                  ? tab.color
+                    ? "text-slate-100 font-semibold"
+                    : "border-cyan-400/70 bg-cyan-500/15 text-slate-100 font-medium shadow-glow"
                   : shown.has(tab.id)
                     ? "border-navy-500 bg-navy-800 text-slate-200"
                     : "border-navy-700 bg-navy-850 text-slate-400 hover:border-navy-500 hover:text-slate-200"
               } ${multiExec && tab.excluded ? "opacity-50" : ""} ${isDraggingThis && dragState?.isDetaching ? "opacity-40 scale-95 border-dashed border-cyan-400" : ""}`}
             >
               <StatusDot state={dot} />
+              {tab.color && (
+                <span
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: tab.color, boxShadow: `0 0 6px ${tab.color}` }}
+                />
+              )}
               {s && <DeviceIcon type={s.deviceType} size={12} />}
               {(tab.status === "connected" || tab.detectedOs) && (
                 <OsIcon os={tab.detectedOs || s?.osProfile || (s?.deviceType === "linux_server" ? "linux" : "generic")} size={13} />
@@ -215,6 +358,16 @@ export function TabBar() {
           <span>{t("closeAllTabs")} ({tabs.length})</span>
         </button>
       )}
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={tabMenuItems(menu.tab, menu.index)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {colorModalTab && <TabColorModal tab={colorModalTab} onClose={() => setColorModalTab(null)} />}
     </div>
   );
 }

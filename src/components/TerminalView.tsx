@@ -259,7 +259,7 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
 
     const starter = tab.connId
       ? api.terminalAttach(tab.connId, initialCols, initialRows, onEvent)
-      : api.terminalOpen(tab.sessionId, initialCols, initialRows, onEvent);
+      : api.terminalOpen(tab.sessionId, initialCols, initialRows, onEvent, tab.customUsername || undefined);
 
     starter
       .then((connId) => {

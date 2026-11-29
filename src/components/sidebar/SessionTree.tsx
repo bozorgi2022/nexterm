@@ -1,4 +1,5 @@
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
   CheckSquare,
@@ -17,8 +18,9 @@ import {
   Square,
   SquareCheck,
   Trash2,
+  UserCheck,
 } from "lucide-react";
-import { useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useState, type DragEvent, type MouseEvent } from "react";
 import { api } from "../../lib/ipc";
 import { sessionLabel } from "../../lib/search";
 import { clickSelect, toggleGroup } from "../../lib/selection";
@@ -58,6 +60,9 @@ export function useSessionState() {
 export function SessionTree({ tree, ordered, forceExpand }: { tree: Tree; ordered: string[]; forceExpand: boolean }) {
   const [menu, setMenu] = useState<{ x: number; y: number; items: (MenuItem | "sep")[] } | null>(null);
   const [movingFolder, setMovingFolder] = useState<Folder | null>(null);
+  const [connectAsSession, setConnectAsSession] = useState<Session | null>(null);
+  const [renamingSession, setRenamingSession] = useState<Session | null>(null);
+  const [pingSession, setPingSession] = useState<Session | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const editMode = useApp((s) => s.editMode);
   const stateOf = useSessionState();
@@ -82,6 +87,9 @@ export function SessionTree({ tree, ordered, forceExpand }: { tree: Tree; ordere
           forceExpand={forceExpand}
           setMenu={setMenu}
           setMovingFolder={setMovingFolder}
+          setConnectAsSession={setConnectAsSession}
+          setRenamingSession={setRenamingSession}
+          setPingSession={setPingSession}
           stateOf={stateOf}
           dropTarget={dropTarget}
           setDropTarget={setDropTarget}
@@ -95,6 +103,9 @@ export function SessionTree({ tree, ordered, forceExpand }: { tree: Tree; ordere
           ordered={ordered}
           setMenu={setMenu}
           setMovingFolder={setMovingFolder}
+          setConnectAsSession={setConnectAsSession}
+          setRenamingSession={setRenamingSession}
+          setPingSession={setPingSession}
           stateOf={stateOf}
           dropTarget={dropTarget}
           setDropTarget={setDropTarget}
@@ -117,6 +128,9 @@ export function SessionTree({ tree, ordered, forceExpand }: { tree: Tree; ordere
       )}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       {movingFolder && <MoveFolderModal folder={movingFolder} onClose={() => setMovingFolder(null)} />}
+      {connectAsSession && <ConnectAsModal session={connectAsSession} onClose={() => setConnectAsSession(null)} />}
+      {renamingSession && <RenameSessionModal session={renamingSession} onClose={() => setRenamingSession(null)} />}
+      {pingSession && <PingModal session={pingSession} onClose={() => setPingSession(null)} />}
     </div>
   );
 }
@@ -172,11 +186,181 @@ function MoveFolderModal({ folder, onClose }: { folder: Folder; onClose: () => v
   );
 }
 
+function ConnectAsModal({ session, onClose }: { session: Session; onClose: () => void }) {
+  const [username, setUsername] = useState(session.username || "");
+  const st = useApp.getState;
+
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const u = username.trim();
+    if (!u) return;
+    st().openSessions([session.id], undefined, u);
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={`اتصال با نام کاربری (Connect As) — ${session.name || session.host}`}
+      icon={<UserCheck size={16} className="text-cyan-400" />}
+      onClose={onClose}
+      width="max-w-md"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            انصراف
+          </button>
+          <button type="button" className="btn-primary" onClick={() => handleSubmit()}>
+            اتصال
+          </button>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field label="نام کاربری (Username)" hint="نام کاربری که می‌خواهید برای ورود به این سشن استفاده شود را وارد کنید.">
+          <input
+            type="text"
+            className="input font-mono"
+            autoFocus
+            placeholder="مثال: admin, root, ali, ..."
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function RenameSessionModal({ session, onClose }: { session: Session; onClose: () => void }) {
+  const [name, setName] = useState(session.name);
+  const st = useApp.getState;
+
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const ws = st().workspace;
+    await st().saveWorkspace({
+      ...ws,
+      sessions: ws.sessions.map((x) => (x.id === session.id ? { ...x, name: trimmed } : x)),
+    });
+    // Update any open tab titles for this session
+    st().tabs.filter((t) => t.sessionId === session.id).forEach((t) => {
+      st().updateTab(t.id, { title: trimmed });
+    });
+    onClose();
+    st().toast("success", `نام سشن به "${trimmed}" تغییر یافت`);
+  };
+
+  return (
+    <Modal
+      title={`تغییر نام سشن (Rename) — ${session.name || session.host}`}
+      icon={<Pencil size={16} className="text-cyan-400" />}
+      onClose={onClose}
+      width="max-w-md"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            انصراف
+          </button>
+          <button type="button" className="btn-primary" onClick={() => handleSave()}>
+            ذخیره
+          </button>
+        </>
+      }
+    >
+      <form onSubmit={handleSave} className="space-y-4">
+        <Field label="نام سشن (Session Name)">
+          <input
+            type="text"
+            className="input font-mono"
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function PingModal({ session, onClose }: { session: Session; onClose: () => void }) {
+  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<{ success: boolean; output: string } | null>(null);
+
+  const runPing = async () => {
+    setLoading(true);
+    try {
+      const res = await api.pingHost(session.host);
+      setResult(res);
+    } catch (err: any) {
+      setResult({ success: false, output: err?.message || String(err) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void runPing();
+  }, [session.host]);
+
+  return (
+    <Modal
+      title={
+        <div className="flex items-center gap-2">
+          <span>پینگ (Ping) — {session.name} ({session.host})</span>
+          {result && (
+            <span
+              className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                result.success
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                  : "bg-red-500/20 text-red-300 border border-red-500/40"
+              }`}
+            >
+              {result.success ? "Online / پاسخ دریافت شد" : "Failed / ناموفق"}
+            </span>
+          )}
+        </div>
+      }
+      icon={<Activity size={16} className="text-cyan-400" />}
+      onClose={onClose}
+      width="max-w-xl"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={runPing} disabled={loading}>
+            {loading ? "در حال پینگ..." : "پینگ مجدد (Ping Again)"}
+          </button>
+          <button type="button" className="btn-primary" onClick={onClose}>
+            بستن
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {loading && !result && (
+          <div className="flex items-center justify-center py-8 text-slate-400 gap-2 font-mono text-xs">
+            <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
+            در حال ارسال درخواست‌های Ping به {session.host}...
+          </div>
+        )}
+        {result && (
+          <div className="rounded-lg border border-navy-700 bg-navy-950 p-3 font-mono text-[12px] leading-relaxed text-slate-200 overflow-x-auto whitespace-pre-wrap selection:bg-cyan-500/30">
+            {result.output}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 interface RowCommon {
   depth: number;
   ordered: string[];
   setMenu: (m: { x: number; y: number; items: (MenuItem | "sep")[] } | null) => void;
   setMovingFolder: (f: Folder | null) => void;
+  setConnectAsSession: (s: Session | null) => void;
+  setRenamingSession: (s: Session | null) => void;
+  setPingSession: (s: Session | null) => void;
   stateOf: (s: Session) => DotState;
   dropTarget: string | null;
   setDropTarget: (id: string | null) => void;
@@ -332,6 +516,8 @@ function SessionRow({ s, ...c }: RowCommon & { s: Session }) {
   const selected = useApp((st) => st.selection.selected.has(s.id));
   const editMode = useApp((st) => st.editMode);
   const detectedOs = useApp((st) => st.detectedOs[s.id]);
+  const activeTabs = useApp((st) => st.tabs.filter((t) => t.sessionId === s.id && t.status === "connected"));
+  const activeCount = activeTabs.length;
   const st = () => useApp.getState();
   const pad = 10 + c.depth * 14;
   const state = c.stateOf(s);
@@ -346,6 +532,23 @@ function SessionRow({ s, ...c }: RowCommon & { s: Session }) {
     const many = sel.has(s.id) && sel.size > 1 ? [...sel] : null;
     return [
       { label: many ? `Connect ${many.length} selected` : "Connect", icon: <Play size={13} />, hint: "Enter", onClick: () => st().openSessions(many ?? [s.id]) },
+      {
+        label: "Connect As… / اتصال با نام کاربری",
+        icon: <UserCheck size={13} />,
+        onClick: () => c.setConnectAsSession(s),
+      },
+      "sep",
+      {
+        label: "Rename / تغییر نام",
+        icon: <Pencil size={13} />,
+        onClick: () => c.setRenamingSession(s),
+      },
+      {
+        label: "Ping / پینگ",
+        icon: <Activity size={13} />,
+        onClick: () => c.setPingSession(s),
+      },
+      "sep",
       {
         label: many ? `Edit ${many.length} selected…` : "Edit…",
         icon: <Pencil size={13} />,
@@ -438,7 +641,24 @@ function SessionRow({ s, ...c }: RowCommon & { s: Session }) {
       <span className="flex-1 truncate font-mono text-[12.5px] text-slate-200" dir="ltr">
         {sessionLabel(s)}
       </span>
-      <StatusDot state={state} title={state} />
+      {activeCount > 0 ? (
+        <div
+          className="flex items-center gap-1 shrink-0"
+          title={`${activeCount} سشن متصل (${activeCount} active session${activeCount > 1 ? "s" : ""})`}
+        >
+          {Array.from({ length: Math.min(activeCount, 4) }).map((_, i) => (
+            <span
+              key={i}
+              className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-emerald-400/40 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse"
+            />
+          ))}
+          {activeCount > 4 && (
+            <span className="text-[10px] font-mono font-bold text-emerald-400">+{activeCount - 4}</span>
+          )}
+        </div>
+      ) : (
+        <StatusDot state={state} title={state} />
+      )}
     </div>
   );
 }

@@ -306,6 +306,8 @@ export interface Tab {
   sftpOpen: boolean;
   /** Incremented to force a reconnect. */
   generation: number;
+  color?: string | null;
+  customUsername?: string | null;
 }
 
 export const DEVICE_LABELS: Record<DeviceType, string> = {

@@ -66,7 +66,7 @@ export interface Backend {
   importApply(token: string, mode: MergeMode): Promise<ImportPreview>;
   importDiscard(token: string): Promise<void>;
   defaultSshConfigPath(): Promise<string | null>;
-  terminalOpen(sessionId: string, cols: number, rows: number, onEvent: (e: TermEvent) => void): Promise<string>;
+  terminalOpen(sessionId: string, cols: number, rows: number, onEvent: (e: TermEvent) => void, overrideUsername?: string): Promise<string>;
   terminalAttach(connId: string, cols: number, rows: number, onEvent: (e: TermEvent) => void): Promise<string>;
   terminalWrite(connId: string, data: string): Promise<void>;
   terminalBroadcast(connIds: string[], data: string): Promise<void>;
@@ -76,6 +76,7 @@ export interface Backend {
   transcriptStart(connId: string, path?: string): Promise<{ path: string }>;
   transcriptStop(connId: string): Promise<boolean>;
   probeHosts(targets: { id: string; host: string; port: number }[]): Promise<Record<string, boolean>>;
+  pingHost(host: string): Promise<{ success: boolean; output: string }>;
   sftpList(connId: string, path: string): Promise<{ path: string; entries: SftpEntry[] }>;
   sftpDownload(connId: string, remote: string, local: string): Promise<string>;
   sftpUpload(connId: string, local: string, remoteDir: string): Promise<string>;
@@ -152,11 +153,11 @@ function createTauriBackend(): Backend {
     importApply: (token, mode) => call("import_apply", { token, mode }),
     importDiscard: (token) => call("import_discard", { token }),
     defaultSshConfigPath: () => call("default_ssh_config_path"),
-    terminalOpen: async (sessionId, cols, rows, onEvent) => {
+    terminalOpen: async (sessionId, cols, rows, onEvent, overrideUsername) => {
       const { Channel } = await core();
       const channel = new Channel<TermEvent>();
       channel.onmessage = onEvent;
-      return call("terminal_open", { sessionId, cols, rows, onEvent: channel });
+      return call("terminal_open", { sessionId, cols, rows, onEvent: channel, overrideUsername: overrideUsername ?? null });
     },
     terminalAttach: async (connId, cols, rows, onEvent) => {
       const { Channel } = await core();
@@ -172,6 +173,7 @@ function createTauriBackend(): Backend {
     transcriptStart: (connId, path) => call("transcript_start", { connId, path: path ?? null }),
     transcriptStop: (connId) => call("transcript_stop", { connId }),
     probeHosts: (targets) => call("probe_hosts", { targets }),
+    pingHost: (host) => call("ping_host", { host }),
     sftpList: (connId, path) => call("sftp_list", { connId, path }),
     sftpDownload: (connId, remote, local) => call("sftp_download", { connId, remote, local }),
     sftpUpload: (connId, local, remoteDir) => call("sftp_upload", { connId, local, remoteDir }),

@@ -286,6 +286,13 @@ async fn authenticate(app: &AppHandle, conn: &Connection, h: &mut Handle<ClientH
     let mut password: Option<String> = cred.as_ref().and_then(|c| c.password.as_ref()).map(|p| p.expose().to_owned());
     let mut secrets = cred.as_ref().map(|c| c.secrets()).unwrap_or_default();
 
+    if let Some(ref c) = cred {
+        if !c.username.is_empty() && c.username != user {
+            password = None;
+            secrets.clear();
+        }
+    }
+
     if user.trim().is_empty() {
         // One dialog for username (and password, when one will be needed) — never send an
         // empty user name (Cisco IOS drops the connection).

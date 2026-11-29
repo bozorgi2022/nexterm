@@ -130,6 +130,7 @@ pub fn run() {
             commands::terminal::transcript_start,
             commands::terminal::transcript_stop,
             commands::terminal::probe_hosts,
+            commands::terminal::ping_host,
             commands::terminal::detach_window,
             commands::terminal::close_window,
             commands::terminal::window_minimize,

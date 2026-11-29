@@ -6,7 +6,7 @@ use crate::probe::{self, ProbeTarget};
 use crate::state::{AppState, PromptAnswer};
 use crate::{prompt, ssh, telnet_conn};
 use pulseterm_core::model::Protocol;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,15 +21,22 @@ pub async fn terminal_open(
     cols: u16,
     rows: u16,
     on_event: Channel<TermEvent>,
+    override_username: Option<String>,
 ) -> CmdResult<String> {
     let st = app.state::<AppState>();
     let ws = st.with_store(|s| s.workspace())?;
-    let session = ws
+    let mut session = ws
         .sessions
         .iter()
         .find(|s| s.id == session_id)
         .cloned()
         .ok_or_else(|| CmdError::new("not_found", "session not found"))?;
+    if let Some(ref u) = override_username {
+        let trimmed = u.trim();
+        if !trimmed.is_empty() {
+            session.username = trimmed.to_string();
+        }
+    }
     let id = pulseterm_core::new_id();
     let (tx, rx) = mpsc::unbounded_channel();
     let conn = Arc::new(Connection::new(id.clone(), session_id, tx, on_event));
@@ -278,4 +285,55 @@ pub async fn check_tabbar_dock(app: AppHandle, label: String) -> CmdResult<bool>
         }
     }
     Ok(false)
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PingOutput {
+    pub success: bool,
+    pub output: String,
+}
+
+#[tauri::command]
+pub async fn ping_host(host: String) -> CmdResult<PingOutput> {
+    let clean = host.trim().to_string();
+    if clean.is_empty() {
+        return Err(CmdError::new("invalid_host", "Host cannot be empty"));
+    }
+
+    let res = tokio::task::spawn_blocking(move || {
+        #[cfg(target_os = "windows")]
+        {
+            let mut cmd = std::process::Command::new("ping");
+            cmd.args(&["-n", "4", &clean]);
+            cmd.output()
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let mut cmd = std::process::Command::new("ping");
+            cmd.args(&["-c", "4", "-W", "2", &clean]);
+            cmd.output()
+        }
+    })
+    .await
+    .map_err(|e| CmdError::new("ping_failed", format!("Task failed: {}", e)))?;
+
+    match res {
+        Ok(out) => {
+            let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+            let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+            let full = if stderr.is_empty() {
+                stdout
+            } else if stdout.is_empty() {
+                stderr
+            } else {
+                format!("{}\n{}", stdout, stderr)
+            };
+            Ok(PingOutput {
+                success: out.status.success(),
+                output: full,
+            })
+        }
+        Err(e) => Err(CmdError::new("ping_failed", format!("Failed to run ping: {}", e))),
+    }
 }

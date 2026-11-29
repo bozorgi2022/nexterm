@@ -134,7 +134,7 @@ interface AppStore {
   openDialog<K extends keyof Dialogs>(key: K, value: Dialogs[K]): void;
   closeDialog(key: keyof Dialogs): void;
 
-  openSessions(ids: string[], existingConnId?: string): void;
+  openSessions(ids: string[], existingConnId?: string, customUsername?: string): void;
   activateTab(id: string): void;
   nextTab(): void;
   prevTab(): void;
@@ -283,7 +283,7 @@ export const useApp = create<AppStore>((set, get) => ({
     set((s) => ({ dialogs: { ...s.dialogs, [key]: NO_DIALOGS[key] } }));
   },
 
-  openSessions(ids, existingConnId) {
+  openSessions(ids, existingConnId, customUsername) {
     const { workspace, layout } = get();
     const newTabs: Tab[] = ids
       .map((id) => workspace.sessions.find((s) => s.id === id))
@@ -291,7 +291,7 @@ export const useApp = create<AppStore>((set, get) => ({
       .map((s) => ({
         id: uid(),
         sessionId: s.id,
-        title: s.name || s.host,
+        title: customUsername ? `${customUsername}@${s.name || s.host}` : (s.name || s.host),
         connId: existingConnId ?? null,
         status: existingConnId ? "connected" : "connecting",
         statusMessage: existingConnId ? "attached" : "",
@@ -299,6 +299,7 @@ export const useApp = create<AppStore>((set, get) => ({
         logging: null,
         sftpOpen: false,
         generation: 0,
+        customUsername: customUsername ?? null,
       }));
     if (!newTabs.length) return;
     set((s) => {

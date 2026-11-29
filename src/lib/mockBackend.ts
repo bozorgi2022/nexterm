@@ -477,11 +477,12 @@ export function createMockBackend(): Backend {
     importApply: async () => preview(),
     importDiscard: async () => {},
     defaultSshConfigPath: async () => "C:\\Users\\demo\\.ssh\\config",
-    terminalOpen: async (sessionId, _cols, _rows, onEvent) => {
+    terminalOpen: async (sessionId, _cols, _rows, onEvent, _overrideUsername) => {
       const session = workspace.sessions.find((s) => s.id === sessionId);
       if (!session) throw { code: "not_found", message: "session not found" };
+      const effectiveSession = _overrideUsername ? { ...session, username: _overrideUsername } : session;
       const id = uid();
-      const c: Conn = { session, line: "", onEvent, closed: false };
+      const c: Conn = { session: effectiveSession, line: "", onEvent, closed: false };
       conns.set(id, c);
       void connect(id, c);
       return id;
@@ -519,6 +520,13 @@ export function createMockBackend(): Backend {
     probeHosts: async (targets) => {
       await sleep(200);
       return Object.fromEntries(targets.map((t) => [t.id, !t.host.startsWith("203.") && !t.host.endsWith(".22")]));
+    },
+    pingHost: async (host) => {
+      await sleep(300);
+      return {
+        success: true,
+        output: `PING ${host} (127.0.0.1) 56(84) bytes of data.\n64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.045 ms\n64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.042 ms\n\n--- ${host} ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss`,
+      };
     },
     sftpList: async (_connId, path) => {
       const p = path || "/home/deploy";
