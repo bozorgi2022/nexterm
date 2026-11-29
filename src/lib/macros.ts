@@ -8,6 +8,14 @@ const DEFAULTS: [OsProfile, string, string][] = [
   ["linux", "memory", "free -m"],
   ["linux", "top procs", "ps aux --sort=-%cpu | head -15"],
   ["linux", "listening", "ss -tulpn"],
+  ["linux", "active conns", "ss -ntup state established"],
+  ["linux", "last logins", "last -n 15"],
+  ["linux", "failed auth", "lastb -n 15 2>/dev/null || journalctl -u ssh -u sshd -n 30 --no-pager 2>/dev/null | grep -iE 'failed|invalid' | tail -15"],
+  ["linux", "who online", "w"],
+  ["linux", "sudo users", "grep -E '^(sudo|wheel):' /etc/group 2>/dev/null; awk -F: '($3 == 0) {print \"Root UID 0:\", $1}' /etc/passwd"],
+  ["linux", "firewall", "(command -v ufw >/dev/null && sudo ufw status verbose) || (command -v firewall-cmd >/dev/null && sudo firewall-cmd --list-all) || sudo iptables -L -n -v | head -30"],
+  ["linux", "tmp check", "ls -la /tmp /dev/shm 2>/dev/null; ls -l /proc/*/exe 2>/dev/null | grep -E '\\(deleted\\)|/tmp|/dev/shm' | head -15"],
+  ["linux", "suid files", "find /usr -perm -4000 -type f 2>/dev/null | head -25"],
   ["linux", "journal err", "journalctl -p err -n 50 --no-pager"],
   ["cisco_ios", "no paging", "terminal length 0"],
   ["cisco_ios", "int brief", "show ip interface brief"],
@@ -51,4 +59,22 @@ export function expandMacro(m: Pick<Macro, "command" | "sendEnter">): string {
   const lines = m.command.replace(/\r\n/g, "\n").split("\n");
   const body = lines.join("\r");
   return m.sendEnter ? body + "\r" : body;
+}
+
+/** Merges any built-in default macros that are not already present in the workspace. */
+export function mergeMissingDefaultMacros(existing: Macro[]): Macro[] {
+  const result = [...existing];
+  const defaults = defaultMacros();
+  for (const def of defaults) {
+    const alreadyExists = result.some(
+      (m) => m.osProfile === def.osProfile && (m.name.toLowerCase() === def.name.toLowerCase() || m.command.trim() === def.command.trim())
+    );
+    if (!alreadyExists) {
+      result.push({
+        ...def,
+        order: result.length,
+      });
+    }
+  }
+  return result;
 }

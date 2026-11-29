@@ -1,5 +1,7 @@
-import { Plus, Trash2, Zap } from "lucide-react";
+import { Plus, RotateCcw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
+import { useT } from "../../lib/i18n";
+import { mergeMissingDefaultMacros } from "../../lib/macros";
 import { uid, useApp } from "../../store/useApp";
 import { OS_LABELS, type Macro, type OsProfile } from "../../types";
 import { Modal, Toggle } from "../Modal";
@@ -7,6 +9,7 @@ import { Modal, Toggle } from "../Modal";
 export function MacroEditor() {
   const workspace = useApp((s) => s.workspace);
   const st = useApp.getState;
+  const t = useT();
   const [os, setOs] = useState<OsProfile | "all">("linux");
   const [macros, setMacros] = useState<Macro[]>(() => structuredClone(workspace.macros));
   const shown = macros.filter((m) => (os === "all" ? m.osProfile === null : m.osProfile === os)).sort((a, b) => a.order - b.order);
@@ -17,6 +20,9 @@ export function MacroEditor() {
       ...ms,
       { id: uid(), name: "new", command: "", osProfile: os === "all" ? null : os, sendEnter: true, order: Math.max(0, ...ms.map((m) => m.order)) + 1 },
     ]);
+  const restoreDefaults = () => {
+    setMacros((ms) => mergeMissingDefaultMacros(ms));
+  };
   const save = async () => {
     await st().saveWorkspace({ ...st().workspace, macros: macros.filter((m) => m.name.trim() && m.command.trim()) });
     st().closeDialog("macros");
@@ -24,29 +30,40 @@ export function MacroEditor() {
 
   return (
     <Modal
-      title="Quick commands / macros"
+      title={t("macroTitle")}
       icon={<Zap size={16} className="text-cyan-300" />}
       onClose={() => st().closeDialog("macros")}
       width="max-w-3xl"
       footer={
-        <>
-          <button className="btn" onClick={() => st().closeDialog("macros")}>
-            Cancel
+        <div className="flex w-full items-center justify-between">
+          <button
+            type="button"
+            className="btn py-1.5 px-3 text-xs flex items-center gap-1.5 text-slate-300 hover:text-white"
+            onClick={restoreDefaults}
+            title={t("restoreDefaultMacros")}
+          >
+            <RotateCcw size={13} />
+            <span>{t("restoreDefaultMacros")}</span>
           </button>
-          <button className="btn-primary" onClick={save}>
-            Save macros
-          </button>
-        </>
+          <div className="flex items-center gap-2">
+            <button className="btn" onClick={() => st().closeDialog("macros")}>
+              {t("cancel")}
+            </button>
+            <button className="btn-primary" onClick={save}>
+              {t("saveMacros")}
+            </button>
+          </div>
+        </div>
       }
     >
       <div className="mb-3 flex flex-wrap gap-1">
         {(["all", ...Object.keys(OS_LABELS)] as (OsProfile | "all")[]).map((k) => (
           <button key={k} className={`chip ${os === k ? "chip-active" : ""}`} onClick={() => setOs(k)}>
-            {k === "all" ? "All devices" : OS_LABELS[k]} ({macros.filter((m) => (k === "all" ? m.osProfile === null : m.osProfile === k)).length})
+            {k === "all" ? t("allDevices") : OS_LABELS[k]} ({macros.filter((m) => (k === "all" ? m.osProfile === null : m.osProfile === k)).length})
           </button>
         ))}
       </div>
-      <p className="mb-3 text-[11px] text-slate-500">Multi-line commands are sent line by line. Buttons appear above the terminal for sessions with the matching OS profile.</p>
+      <p className="mb-3 text-[11px] text-slate-500">{t("macroHelp")}</p>
       <div className="space-y-2">
         {shown.map((m) => (
           <div key={m.id} className="flex items-start gap-2 rounded-md border border-navy-700 bg-navy-950/40 p-2">
@@ -69,7 +86,7 @@ export function MacroEditor() {
         ))}
       </div>
       <button className="btn mt-3" onClick={add}>
-        <Plus size={13} /> Add macro
+        <Plus size={13} /> {t("addMacro")}
       </button>
     </Modal>
   );

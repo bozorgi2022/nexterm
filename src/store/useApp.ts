@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { guardApplies, scanInput } from "../lib/guard";
 import { api, errorMessage } from "../lib/ipc";
-import { expandMacro } from "../lib/macros";
+import { expandMacro, mergeMissingDefaultMacros } from "../lib/macros";
 import type { Category, StatusFilter } from "../lib/search";
 import type { SelectionState } from "../lib/selection";
 import { termRegistry } from "../lib/termRegistry";
@@ -211,6 +211,11 @@ export const useApp = create<AppStore>((set, get) => ({
 
   async loadAll() {
     const [workspace, credentials] = await Promise.all([api.workspaceGet(), api.credentialsList()]);
+    const mergedMacros = mergeMissingDefaultMacros(workspace.macros || []);
+    if (mergedMacros.length !== (workspace.macros || []).length) {
+      workspace.macros = mergedMacros;
+      void api.workspaceSave(workspace);
+    }
     set({ workspace, credentials });
   },
 

@@ -68,7 +68,7 @@ if [ -s "$RELEASE_JSON" ]; then
     TAG_NAME=$(grep -m1 '"tag_name":' "$RELEASE_JSON" | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')
 fi
 if [ -z "$TAG_NAME" ]; then
-    TAG_NAME="v0.4.7"
+    TAG_NAME="v0.4.8"
 fi
 
 VERSION="${TAG_NAME#v}"

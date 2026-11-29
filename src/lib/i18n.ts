@@ -99,6 +99,12 @@ const en = {
   quickCommands: "Quick commands",
   noMacros: "No macros for this profile.",
   editMacros: "Edit quick commands / macros",
+  macroTitle: "Quick commands / macros",
+  saveMacros: "Save macros",
+  addMacro: "Add macro",
+  restoreDefaultMacros: "Restore default commands",
+  allDevices: "All devices",
+  macroHelp: "Multi-line commands are sent line by line. Buttons appear above the terminal for sessions with the matching OS profile.",
 
   // Settings
   settingsSecurity: "Security",
@@ -363,6 +369,12 @@ const fa: Record<Key, string> = {
   quickCommands: "دستورات سریع",
   noMacros: "برای این پروفایل ماکرویی تعریف نشده.",
   editMacros: "ویرایش دستورات سریع / ماکروها",
+  macroTitle: "دستورات سریع و ماکروها",
+  saveMacros: "ذخیره ماکروها",
+  addMacro: "افزودن ماکرو",
+  restoreDefaultMacros: "بازیابی دستورات پیش‌فرض",
+  allDevices: "همه دستگاه‌ها",
+  macroHelp: "دستورات چندخطی خط به خط ارسال می‌شوند. دکمه‌ها در بالای پنجره ترمینال برای نشست‌های سیستم‌عامل منطبق ظاهر می‌شوند.",
 
   // Settings
   settingsSecurity: "امنیت",

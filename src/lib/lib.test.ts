@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Session, Workspace } from "../types";
 import { ExitDetector, shouldAutoClose } from "./exitDetect";
-import { expandMacro, macrosFor } from "./macros";
+import { expandMacro, macrosFor, mergeMissingDefaultMacros } from "./macros";
 import { matchesCategory, matchesQuery, matchesStatus, sessionLabel } from "./search";
 import { clickSelect, toggleGroup } from "./selection";
 import { missingKeys, translate } from "./i18n";
@@ -164,5 +164,17 @@ describe("macros", () => {
     expect(macrosFor(ms, "linux").map((m) => m.id)).toEqual(["b", "a"]);
     expect(expandMacro({ command: "conf t\nint gi1/0/1\nshut", sendEnter: true })).toBe("conf t\rint gi1/0/1\rshut\r");
     expect(expandMacro({ command: "partial", sendEnter: false })).toBe("partial");
+  });
+
+  it("merges missing default macros without duplicating existing ones", () => {
+    const existing = [
+      { id: "1", name: "uptime", osProfile: "linux" as const, command: "uptime", sendEnter: true, order: 0 },
+    ];
+    const merged = mergeMissingDefaultMacros(existing);
+    expect(merged.length).toBeGreaterThan(existing.length);
+    expect(merged.filter((m) => m.osProfile === "linux" && m.name === "uptime").length).toBe(1);
+    expect(merged.some((m) => m.osProfile === "linux" && m.name === "failed auth")).toBe(true);
+    expect(merged.some((m) => m.osProfile === "linux" && m.name === "active conns")).toBe(true);
+    expect(merged.some((m) => m.osProfile === "linux" && m.name === "firewall")).toBe(true);
   });
 });
