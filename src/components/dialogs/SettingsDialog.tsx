@@ -307,8 +307,19 @@ export function SettingsDialog() {
               <input className="input" type="number" min={0} value={settings.probeIntervalSecs} onChange={(e) => st().updateSettings({ probeIntervalSecs: Math.max(0, Number(e.target.value)) })} />
             </Field>
           </div>
-          <div className="grid grid-cols-2">
-            <Toggle checked={settings.highlightEnabled} onChange={(v) => st().updateSettings({ highlightEnabled: v })} label="Live syntax highlighting" />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center justify-between gap-1">
+              <Toggle checked={settings.highlightEnabled} onChange={(v) => st().updateSettings({ highlightEnabled: v })} label="Live syntax highlighting" />
+              <button
+                type="button"
+                className="btn py-1 px-2 text-xs flex items-center gap-1 text-slate-300 hover:text-cyan-300 shrink-0"
+                onClick={() => st().openDialog("syntaxColors", true)}
+                title="شخصی‌سازی رنگ‌های متون"
+              >
+                <Palette size={12} />
+                <span>رنگ‌های Syntax</span>
+              </button>
+            </div>
             <Toggle checked={settings.watermarkEnabled} onChange={(v) => st().updateSettings({ watermarkEnabled: v })} label={t("watermarkToggle")} hint={t("watermarkHelp")} />
             <Toggle checked={settings.autoCloseOnExit} onChange={(v) => st().updateSettings({ autoCloseOnExit: v })} label={t("autoCloseToggle")} hint={t("autoCloseHelp")} />
           </div>

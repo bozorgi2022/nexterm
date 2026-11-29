@@ -10,6 +10,20 @@ use std::time::Instant;
 use tokio::sync::oneshot;
 
 /// Non-sensitive preferences, stored in plain `settings.json`.
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyntaxColors {
+    pub errors: Option<String>,
+    pub down: Option<String>,
+    pub warnings: Option<String>,
+    pub up: Option<String>,
+    pub interfaces: Option<String>,
+    pub ip_addresses: Option<String>,
+    pub mac_addresses: Option<String>,
+    pub keywords: Option<String>,
+}
+
+/// Non-sensitive preferences, stored in plain `settings.json`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -18,6 +32,7 @@ pub struct Settings {
     pub keychain_enabled: bool,
     pub clipboard_clear_secs: u32,
     pub highlight_enabled: bool,
+    pub syntax_colors: Option<SyntaxColors>,
     pub auto_close_on_exit: bool,
     pub font_size: u16,
     pub watermark_enabled: bool,
@@ -44,6 +59,7 @@ impl Default for Settings {
             keychain_enabled: false,
             clipboard_clear_secs: 20,
             highlight_enabled: true,
+            syntax_colors: None,
             auto_close_on_exit: true,
             font_size: 14,
             watermark_enabled: true,

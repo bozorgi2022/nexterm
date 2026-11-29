@@ -132,11 +132,23 @@ export interface VaultStatus {
   keychainEnabled: boolean;
 }
 
+export interface SyntaxColors {
+  errors: string;
+  down: string;
+  warnings: string;
+  up: string;
+  interfaces: string;
+  ipAddresses: string;
+  macAddresses: string;
+  keywords: string;
+}
+
 export interface Settings {
   autoLockMinutes: number;
   keychainEnabled: boolean;
   clipboardClearSecs: number;
   highlightEnabled: boolean;
+  syntaxColors?: SyntaxColors;
   autoCloseOnExit: boolean;
   fontSize: number;
   watermarkEnabled: boolean;

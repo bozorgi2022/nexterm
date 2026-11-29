@@ -2,6 +2,7 @@ import {
   Archive,
   ArrowDownUp,
   Check,
+  ChevronDown,
   Columns2,
   Copy,
   Fingerprint,
@@ -153,13 +154,26 @@ export function Toolbar() {
         >
           <Radio size={12} /> {t("multiExec")}
         </button>
-        <button
-          className={`icon-btn ${highlight ? "icon-btn-active" : ""}`}
-          onClick={() => st().updateSettings({ highlightEnabled: !highlight })}
-          title={highlight ? t("highlightOn") : t("highlightOff")}
-        >
-          <Highlighter size={14} />
-        </button>
+        <div className="flex items-center">
+          <button
+            className={`icon-btn ${highlight ? "icon-btn-active" : ""}`}
+            onClick={() => st().updateSettings({ highlightEnabled: !highlight })}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              st().openDialog("syntaxColors", true);
+            }}
+            title={highlight ? `${t("highlightOn")} (کلیک راست یا فلش: تنظیم رنگ‌ها)` : `${t("highlightOff")} (کلیک راست یا فلش: تنظیم رنگ‌ها)`}
+          >
+            <Highlighter size={14} />
+          </button>
+          <button
+            className="icon-btn -ml-1 h-6 w-3 px-0.5 text-slate-400 hover:text-cyan-300"
+            onClick={() => st().openDialog("syntaxColors", true)}
+            title={lang === "fa" ? "تنظیم رنگ‌های هایلایت" : "Customize Syntax Colors"}
+          >
+            <ChevronDown size={10} />
+          </button>
+        </div>
         <button className="btn-ghost px-1.5 font-fa text-xs" onClick={() => st().updateSettings({ language: lang === "fa" ? "en" : "fa" })} title={t("languageTitle")}>
           <Languages size={13} /> {t("language")}
         </button>

@@ -21,6 +21,7 @@ import { useApp } from "./store/useApp";
 import type { AuthPrompt, BackupSummary, HostKeyPrompt, SftpProgress } from "./types";
 import { BulkRunDialog } from "./components/dialogs/BulkRunDialog";
 import { ConfigBackupsDialog } from "./components/dialogs/ConfigBackupsDialog";
+import { SyntaxColorDialog } from "./components/dialogs/SyntaxColorDialog";
 import { GuardDialog } from "./components/dialogs/GuardDialog";
 import { PopoutWindow } from "./components/PopoutWindow";
 
@@ -203,6 +204,7 @@ export default function App() {
       {dialogs.macros && <MacroEditor />}
       {dialogs.bulkRun && <BulkRunDialog sessionIds={dialogs.bulkRun} />}
       {dialogs.configBackups && <ConfigBackupsDialog initial={dialogs.configBackups} />}
+      {dialogs.syntaxColors && <SyntaxColorDialog />}
       <GuardDialog />
       {!vault.unlocked && <VaultGate />}
       <PromptHost />

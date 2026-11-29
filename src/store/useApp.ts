@@ -42,6 +42,7 @@ export interface Dialogs {
   bulkRun: string[] | null;
   /** Session ids pre-selected in the backups dialog (empty = all). */
   configBackups: string[] | null;
+  syntaxColors: boolean;
 }
 
 const NO_DIALOGS: Dialogs = {
@@ -55,6 +56,7 @@ const NO_DIALOGS: Dialogs = {
   macros: false,
   bulkRun: null,
   configBackups: null,
+  syntaxColors: false,
 };
 
 /** Input held back by the dangerous-command guard, waiting for confirmation. */

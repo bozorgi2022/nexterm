@@ -146,7 +146,7 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       if (disposed) return;
       switch (ev.type) {
         case "data":
-          term.write(st().settings.highlightEnabled ? hl.process(ev.data) : ev.data);
+          term.write(st().settings.highlightEnabled ? hl.process(ev.data, st().settings.syntaxColors) : ev.data);
           break;
         case "status":
           st().setTabStatus(tab.id, ev.state, ev.message);
