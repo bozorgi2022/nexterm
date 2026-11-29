@@ -23,7 +23,19 @@ const CATEGORIES: SyntaxCategoryDef[] = [
     key: "down",
     nameEn: "Link Down / Inactive",
     nameFa: "وضعیت‌های غیرفعال / Down",
-    examples: "down, administratively down, offline, disabled",
+    examples: "down, inactive, offline, dead",
+  },
+  {
+    key: "notconnect",
+    nameEn: "Not Connected (Unplugged)",
+    nameFa: "عدم اتصال (notconnect)",
+    examples: "notconnect, not connected, no-carrier",
+  },
+  {
+    key: "disabled",
+    nameEn: "Disabled & Shutdown",
+    nameFa: "غیرفعال (disabled / shutdown)",
+    examples: "disabled, disables, administratively down, shutdown",
   },
   {
     key: "warnings",
@@ -74,6 +86,7 @@ const QUICK_SWATCHES = [
   "#818cf8", // Indigo
   "#c084fc", // Purple
   "#f472b6", // Pink
+  "#94a3b8", // Slate
   "#e2e8f0", // Light Slate
 ];
 
@@ -82,6 +95,13 @@ Interface              IP-Address      OK? Method Status                Protocol
 GigabitEthernet0/1     192.0.2.1       YES manual up                    up      
 GigabitEthernet0/2     198.51.100.25   YES manual administratively down down    
 GigabitEthernet0/3     unassigned      YES unset  up                    down    
+
+Switch# show interface status
+Port      Name               Status       Vlan       Duplex  Speed Type
+Gi1/0/1   Uplink-Core        connected    trunk      a-full  a-1000 10/100/1000BaseTX
+Gi1/0/2   Server-Access      notconnect   10           auto    auto 10/100/1000BaseTX
+Gi1/0/3   Workstation-B      disabled     20           auto    auto 10/100/1000BaseTX
+Gi1/0/4   Sec-Violation      err-disabled 30           auto    auto 10/100/1000BaseTX
 
 %SYS-5-CONFIG_I: Configured from console by admin on vty0
 %LINK-3-UPDOWN: Interface GigabitEthernet0/1, changed state to up

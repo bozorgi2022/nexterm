@@ -15,6 +15,8 @@ use tokio::sync::oneshot;
 pub struct SyntaxColors {
     pub errors: Option<String>,
     pub down: Option<String>,
+    pub notconnect: Option<String>,
+    pub disabled: Option<String>,
     pub warnings: Option<String>,
     pub up: Option<String>,
     pub interfaces: Option<String>,

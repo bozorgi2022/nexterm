@@ -46,6 +46,19 @@ describe("highlighter", () => {
     expect(out).toBe("startup 999.1.1.1 backup");
   });
 
+  it("highlights notconnect and disables/disabled with distinct colors", () => {
+    const h = createHighlighter();
+    const input = "Gi1/0/1 connected\r\nGi1/0/2 notconnect\r\nGi1/0/3 disabled\r\nGi1/0/4 disables\r\n";
+    const out = h.process(input);
+    expect(strip(out)).toBe(input);
+    expect(out).toContain("\x1b[32mconnected\x1b[39;22m");
+    // notconnect should use orange hex color (#f97316) -> 249;115;22
+    expect(out).toContain("\x1b[38;2;249;115;22mnotconnect\x1b[39;22m");
+    // disabled and disables should use slate hex color (#94a3b8) -> 148;163;184
+    expect(out).toContain("\x1b[38;2;148;163;184mdisabled\x1b[39;22m");
+    expect(out).toContain("\x1b[38;2;148;163;184mdisables\x1b[39;22m");
+  });
+
   it("passes OSC titles through", () => {
     const out = createHighlighter().process("\x1b]0;user@host: ~\x07$ ");
     expect(out).toBe("\x1b]0;user@host: ~\x07$ ");

@@ -11,6 +11,8 @@ import type { SyntaxColors } from "../types";
 export const DEFAULT_SYNTAX_COLORS: SyntaxColors = {
   errors: "#ef4444",
   down: "#f87171",
+  notconnect: "#f97316",
+  disabled: "#94a3b8",
   warnings: "#fbbf24",
   up: "#34d399",
   interfaces: "#60a5fa",
@@ -42,10 +44,20 @@ export function buildRules(colors?: Partial<SyntaxColors>): Rule[] {
       re: /\b(?:error|errors|failed|failure|fatal|critical|denied|invalid|unreachable|refused|timed? ?out|err-disabled)\b|%[A-Z0-9_]+-[0-3]-[A-Z0-9_]+\b|% ?Invalid input[^\r\n]*/gi,
       sgr: c.errors === DEFAULT_SYNTAX_COLORS.errors ? "\x1b[1;31m" : hexToAnsiSgr(c.errors, true),
     },
-    // Link down / disabled (red by default)
+    // Link down (red by default)
     {
-      re: /\b(?:administratively down|down|notconnect|not connected|disabled|inactive|blocking|offline|stopped|dead|shutdown|suspended)\b/gi,
+      re: /\b(?:down|inactive|blocking|offline|stopped|dead|suspended)\b/gi,
       sgr: c.down === DEFAULT_SYNTAX_COLORS.down ? "\x1b[31m" : hexToAnsiSgr(c.down),
+    },
+    // Not connected / unplugged (orange by default)
+    {
+      re: /\b(?:notconnected|notconnect|not connected|not-connected|no-carrier|no carrier)\b/gi,
+      sgr: hexToAnsiSgr(c.notconnect || DEFAULT_SYNTAX_COLORS.notconnect),
+    },
+    // Disabled / Shutdown / Administratively down (slate gray by default)
+    {
+      re: /\b(?:administratively down|admin down|disabled|disables|disable|shutdown)\b/gi,
+      sgr: hexToAnsiSgr(c.disabled || DEFAULT_SYNTAX_COLORS.disabled),
     },
     // Warnings (yellow by default)
     {
@@ -124,8 +136,16 @@ export function colorToHtml(text: string, colors?: Partial<SyntaxColors>): strin
       bold: true,
     },
     {
-      re: /\b(?:administratively down|down|notconnect|not connected|disabled|inactive|blocking|offline|stopped|dead|shutdown|suspended)\b/gi,
+      re: /\b(?:down|inactive|blocking|offline|stopped|dead|suspended)\b/gi,
       color: c.down,
+    },
+    {
+      re: /\b(?:notconnected|notconnect|not connected|not-connected|no-carrier|no carrier)\b/gi,
+      color: c.notconnect || DEFAULT_SYNTAX_COLORS.notconnect,
+    },
+    {
+      re: /\b(?:administratively down|admin down|disabled|disables|disable|shutdown)\b/gi,
+      color: c.disabled || DEFAULT_SYNTAX_COLORS.disabled,
     },
     {
       re: /\b(?:warning|warn|deprecated|degraded)\b|%[A-Z0-9_]+-4-[A-Z0-9_]+\b/gi,

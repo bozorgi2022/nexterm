@@ -135,6 +135,8 @@ export interface VaultStatus {
 export interface SyntaxColors {
   errors: string;
   down: string;
+  notconnect: string;
+  disabled: string;
   warnings: string;
   up: string;
   interfaces: string;
