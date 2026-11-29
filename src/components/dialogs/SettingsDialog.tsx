@@ -361,8 +361,18 @@ export function SettingsDialog() {
             <span className="rounded bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-300 border border-cyan-500/25">
               v{APP_VERSION}
             </span>
+            <span className="text-[11px] text-slate-400 font-fa">· طراح: علی بزرگی (MIT License)</span>
           </div>
-          <span className="text-[11px] text-slate-500">AES-256-GCM · Argon2id · Rust 2024</span>
+          <button
+            type="button"
+            className="btn py-1 px-2.5 text-xs text-cyan-300 hover:text-cyan-200 border-cyan-500/30 bg-cyan-500/10"
+            onClick={() => {
+              st().closeDialog("settings");
+              st().openDialog("about", true);
+            }}
+          >
+            {t("about")}
+          </button>
         </div>
       </div>
     </Modal>

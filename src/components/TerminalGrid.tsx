@@ -4,6 +4,7 @@ import { sessionLabel } from "../lib/search";
 import { paneCount, useApp, visiblePanes } from "../store/useApp";
 import type { Layout, Tab } from "../types";
 import { DeviceIcon, StatusDot } from "./DeviceIcon";
+import { SessionStatusBar } from "./SessionStatusBar";
 import { SftpPanel } from "./SftpPanel";
 import { TerminalView } from "./TerminalView";
 
@@ -166,14 +167,17 @@ function Pane({ tab, visible }: { tab: Tab; visible: boolean }) {
         </button>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1 bg-navy-950">
+        <div className="relative min-w-0 flex-1 bg-navy-950 flex flex-col">
           {watermark && session && (
             <div className="pointer-events-none absolute inset-0 z-0 flex select-none flex-col items-center justify-center overflow-hidden text-center opacity-[0.06]">
               <div className="text-[clamp(28px,6vw,84px)] font-black tracking-tight text-slate-400">{session.name || session.host}</div>
               <div className="mt-1 font-mono text-[clamp(12px,1.6vw,22px)] text-slate-500">{sessionLabel(session)}</div>
             </div>
           )}
-          <TerminalView tab={tab} visible={visible} />
+          <div className="relative flex-1 min-h-0">
+            <TerminalView tab={tab} visible={visible} />
+          </div>
+          {tab.status === "connected" && <SessionStatusBar tab={tab} />}
         </div>
         {tab.sftpOpen && tab.connId && <SftpPanel tab={tab} />}
       </div>

@@ -269,6 +269,29 @@ const en = {
   runCommands: "Execute Commands",
   exportResults: "Export Results (CSV)",
   dangerousConfirm: "I understand the risks of executing these dangerous commands.",
+
+  // About & Status Bar
+  about: "About NexTerm",
+  aboutTitle: "About NexTerm",
+  developer: "Developer & Creator",
+  creatorName: "Ali Bozorgi",
+  license: "License",
+  licenseType: "MIT License (Open Source)",
+  licenseDesc: "Free for commercial, educational, and personal use.",
+  versionLabel: "Version",
+  techStack: "Core Technologies",
+  githubRepo: "GitHub Repository",
+  releases: "Releases & Updates",
+  copyLicense: "Copy License",
+  licenseCopied: "License text copied!",
+  statusBar: "Session Status Bar",
+  liveDownload: "Download",
+  liveUpload: "Upload",
+  cpuUsage: "CPU",
+  ramUsage: "RAM",
+  diskUsage: "Disk",
+  uptime: "Uptime",
+  loggedUsers: "Users",
 };
 
 export type Key = keyof typeof en;
@@ -540,6 +563,29 @@ const fa: Record<Key, string> = {
   runCommands: "اجرای دستورات",
   exportResults: "خروجی نتایج (CSV)",
   dangerousConfirm: "خطرات ناشی از اجرای این دستورات را می‌دانم و تأیید می‌کنم.",
+
+  // About & Status Bar
+  about: "درباره نکسترم",
+  aboutTitle: "درباره نرم‌افزار نکسترم",
+  developer: "طراح و توسعه‌دهنده",
+  creatorName: "علی بزرگی",
+  license: "مجوز نرم‌افزار",
+  licenseType: "مجوز ام‌آی‌تی (MIT - نرم‌افزار آزاد و متن‌باز)",
+  licenseDesc: "آزاد و رایگان برای استفاده‌های تجاری، آموزشی و شخصی.",
+  versionLabel: "نسخه",
+  techStack: "فناوری‌های به‌کار رفته",
+  githubRepo: "مخزن گیت‌هاب",
+  releases: "دانلود نسخه‌ها و تغییرات",
+  copyLicense: "کپی متن لایسنس",
+  licenseCopied: "متن لایسنس کپی شد!",
+  statusBar: "نوار وضعیت نشست",
+  liveDownload: "دریافت",
+  liveUpload: "ارسال",
+  cpuUsage: "پردازنده",
+  ramUsage: "حافظه رم",
+  diskUsage: "فضای دیسک",
+  uptime: "مدت فعالیت",
+  loggedUsers: "کاربران",
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { en, fa };

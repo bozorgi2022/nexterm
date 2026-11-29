@@ -5,6 +5,7 @@ import { expandMacro, mergeMissingDefaultMacros } from "../lib/macros";
 import type { Category, StatusFilter } from "../lib/search";
 import type { SelectionState } from "../lib/selection";
 import { termRegistry } from "../lib/termRegistry";
+import { telemetry } from "../lib/telemetry";
 import { applyTheme } from "../lib/themes";
 import type {
   CredentialMeta,
@@ -43,6 +44,7 @@ export interface Dialogs {
   /** Session ids pre-selected in the backups dialog (empty = all). */
   configBackups: string[] | null;
   syntaxColors: boolean;
+  about: boolean;
 }
 
 const NO_DIALOGS: Dialogs = {
@@ -57,6 +59,7 @@ const NO_DIALOGS: Dialogs = {
   bulkRun: null,
   configBackups: null,
   syntaxColors: false,
+  about: false,
 };
 
 /** Input held back by the dangerous-command guard, waiting for confirmation. */
@@ -162,7 +165,10 @@ interface AppStore {
 /** Send input to tabs (by id), keeping each tab's exit/line tracker in sync. */
 function deliver(tabIds: string[], data: string) {
   const tabs = useApp.getState().tabs.filter((t) => tabIds.includes(t.id) && t.connId);
-  tabs.forEach((t) => termRegistry.get(t.id)?.detector.feed(data));
+  tabs.forEach((t) => {
+    termRegistry.get(t.id)?.detector.feed(data);
+    telemetry.recordTx(t.id, data.length);
+  });
   if (tabs.length === 1) void api.terminalWrite(tabs[0].connId!, data).catch(() => {});
   else if (tabs.length > 1) void api.terminalBroadcast(tabs.map((t) => t.connId!), data);
 }

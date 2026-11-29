@@ -8,6 +8,7 @@ import { applyTheme } from "../lib/themes";
 import { useApp } from "../store/useApp";
 import type { Tab } from "../types";
 import { DeviceIcon, StatusDot } from "./DeviceIcon";
+import { SessionStatusBar } from "./SessionStatusBar";
 import { TerminalView } from "./TerminalView";
 
 export function PopoutWindow({ sessionId }: { sessionId: string }) {
@@ -278,8 +279,11 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
       </header>
 
       {/* Terminal View full pane */}
-      <main className="relative flex-1 min-h-0 bg-navy-950">
-        <TerminalView tab={tab} visible={true} />
+      <main className="relative flex-1 min-h-0 bg-navy-950 flex flex-col">
+        <div className="relative flex-1 min-h-0">
+          <TerminalView tab={tab} visible={true} />
+        </div>
+        {tab.status === "connected" && <SessionStatusBar tab={tab} />}
       </main>
     </div>
   );

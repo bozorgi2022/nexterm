@@ -8,6 +8,7 @@ import {
   Fingerprint,
   Grid2x2,
   Highlighter,
+  Info,
   KeyRound,
   Languages,
   Lock,
@@ -108,7 +109,12 @@ export function Toolbar() {
       dir="ltr"
     >
       {/* Branding / Title */}
-      <div data-tauri-drag-region className="mr-3 flex items-center gap-2 cursor-default">
+      <button
+        type="button"
+        onClick={() => st().openDialog("about", true)}
+        className="mr-3 flex items-center gap-2 cursor-pointer hover:opacity-85 transition-opacity rounded py-0.5 px-1 -ml-1 hover:bg-navy-850"
+        title={t("aboutTitle")}
+      >
         <img src="/logo.svg" alt="NexTerm" className="h-5 w-5 shrink-0 pointer-events-none" />
         <span className="text-[13px] font-bold tracking-tight text-slate-100 pointer-events-none">
           Nex<span className="text-cyan-400">Term</span>
@@ -116,7 +122,7 @@ export function Toolbar() {
         <span className="rounded bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-300 border border-cyan-500/25 pointer-events-none">
           v{APP_VERSION}
         </span>
-      </div>
+      </button>
 
       {/* Primary Action Buttons */}
       <div className="flex items-center gap-0.5">
@@ -227,6 +233,9 @@ export function Toolbar() {
         </div>
         <button className="icon-btn" onClick={toggleFs} title={t("fullscreen")}>
           {fullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
+        </button>
+        <button className="icon-btn" onClick={() => st().openDialog("about", true)} title={t("about")}>
+          <Info size={14} />
         </button>
         <button className="icon-btn" onClick={() => st().openDialog("settings", true)} title={t("settings")}>
           <Settings size={14} />

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ExitDetector, shouldAutoClose } from "../lib/exitDetect";
 import { createHighlighter } from "../lib/highlight";
 import { api, errorMessage } from "../lib/ipc";
+import { telemetry } from "../lib/telemetry";
 import { termRegistry } from "../lib/termRegistry";
 import { getTerminalTheme } from "../lib/themes";
 import { useApp } from "../store/useApp";
@@ -155,6 +156,8 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       if (disposed) return;
       switch (ev.type) {
         case "data":
+          telemetry.recordRx(tab.id, ev.data.length);
+          telemetry.feedStream(tab.id, ev.data);
           term.write(st().settings.highlightEnabled ? hl.process(ev.data, st().settings.syntaxColors) : ev.data);
           break;
         case "status":

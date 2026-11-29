@@ -6,6 +6,7 @@ import { KnownHostsDialog } from "./components/dialogs/KnownHostsDialog";
 import { MacroEditor } from "./components/dialogs/MacroEditor";
 import { PromptHost } from "./components/dialogs/PromptDialogs";
 import { SettingsDialog } from "./components/dialogs/SettingsDialog";
+import { AboutDialog } from "./components/dialogs/AboutDialog";
 import { VaultGate } from "./components/dialogs/VaultGate";
 import { HomeScreen } from "./components/HomeScreen";
 import { FolderEditor, SessionEditor } from "./components/sidebar/SessionEditor";
@@ -205,6 +206,7 @@ export default function App() {
       {dialogs.bulkRun && <BulkRunDialog sessionIds={dialogs.bulkRun} />}
       {dialogs.configBackups && <ConfigBackupsDialog initial={dialogs.configBackups} />}
       {dialogs.syntaxColors && <SyntaxColorDialog />}
+      {dialogs.about && <AboutDialog />}
       <GuardDialog />
       {!vault.unlocked && <VaultGate />}
       <PromptHost />
