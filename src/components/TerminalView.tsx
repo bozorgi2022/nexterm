@@ -14,25 +14,58 @@ import { useApp } from "../store/useApp";
 import type { Tab, TermEvent } from "../types";
 import type { DetectedOs } from "./OsIcon";
 
-function detectOsFromStream(data: string): DetectedOs | null {
-  if (/ubuntu|debian|centos|red hat|arch linux|alpine|gnu\/linux|linux \d\.\d|root@|deploy@|~#|~\$/i.test(data)) {
-    return "linux";
-  }
-  if (/cisco ios|cisco internetwork operating system|catalyst|switch#|router#|cisco.*software/i.test(data)) {
+function detectOsFromStream(data: string, currentOs?: string | null): DetectedOs | null {
+  const isCisco = currentOs === "cisco_ios" || currentOs === "cisco_nxos";
+
+  // 1. Cisco IOS / Catalyst / IOS-XE
+  if (
+    /cisco\s+ios|cisco\s+internetwork|catalyst|cisco.*software|ios-xe|ios\s*\(tm\)|ws-c\d+|c9[235]00|c1000|c2960|c3560|c3750|c3850|%[a-z0-9_]+-[0-7]-[a-z0-9_]+:/i.test(data) ||
+    /cisco systems|technical support: http:\/\/www\.cisco\.com/i.test(data) ||
+    /line protocol on interface.*changed state/i.test(data) ||
+    /(?:switch|router|c2960|cat9k|cisco)[#>](\s*)$/im.test(data)
+  ) {
     return "cisco_ios";
   }
-  if (/nexus|cisco nexus|nx-os|nexus#/i.test(data)) {
+
+  // 2. Cisco NX-OS / Nexus
+  if (/nexus|cisco nexus|nx-os|cisco.*nx-os|n9k|n7k|n5k/i.test(data)) {
     return "cisco_nxos";
   }
-  if (/mikrotik|routeros|\[admin@/i.test(data)) {
-    return "mikrotik";
+
+  // 3. MikroTik RouterOS - requires explicit MikroTik / RouterOS signature, never loose [admin@
+  if (
+    /mikrotik|routeros/i.test(data) ||
+    /\[[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+\]\s+>/i.test(data)
+  ) {
+    if (!isCisco) {
+      return "mikrotik";
+    }
   }
-  if (/kt-nos|sae/i.test(data)) {
+
+  // 4. Linux Server / Distros
+  if (/ubuntu|debian|centos|red hat|rhel|almalinux|rocky linux|arch linux|alpine|gnu\/linux|linux \d\.\d|root@|deploy@|~#|~\$/i.test(data)) {
+    if (!isCisco) {
+      return "linux";
+    }
+  }
+
+  // 5. KT-NOS Industrial Switches
+  if (/kt-nos|sae industrial/i.test(data)) {
     return "kt_nos";
   }
+
+  // 6. Microsoft Windows
   if (/microsoft windows|powershell|c:\\>/i.test(data)) {
     return "windows";
   }
+
+  // 7. General network switch prompt: e.g. "Bozorgi-Ejlas# " or "Switch(config)#"
+  if (/[\r\n][A-Za-z0-9_.-]+(?:\([-\w]+\))?[#>](\s*)$/m.test(data) && !data.includes("@") && !data.includes("$")) {
+    if (isCisco || /cisco|switch|catalyst|core|access|router/i.test(data)) {
+      return "cisco_ios";
+    }
+  }
+
   return null;
 }
 
@@ -210,7 +243,9 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
         case "data": {
           telemetry.recordRx(tab.id, ev.data.length);
           telemetry.feedStream(tab.id, ev.data);
-          const detected = detectOsFromStream(ev.data);
+          const sess = st().workspace.sessions.find((x) => x.id === tab.sessionId);
+          const currentOs = tab.detectedOs || st().detectedOs?.[tab.sessionId] || sess?.osProfile;
+          const detected = detectOsFromStream(ev.data, currentOs);
           if (detected) {
             st().setDetectedOs(tab.sessionId, detected);
             if (tab.detectedOs !== detected) {
@@ -227,7 +262,13 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
             term.focus();
             st().markConnected(tab.sessionId);
             const sess = st().workspace.sessions.find((x) => x.id === tab.sessionId);
-            const initialOs: DetectedOs = sess?.osProfile ?? (sess?.deviceType === "linux_server" ? "linux" : "generic");
+            const initialOs: DetectedOs = sess?.osProfile ?? (
+              sess?.deviceType === "linux_server" ? "linux" :
+              sess?.deviceType === "core" || sess?.deviceType === "distribution" || sess?.deviceType === "access" ? "cisco_ios" :
+              sess?.deviceType === "industrial" ? "kt_nos" :
+              sess?.deviceType === "mikrotik" ? "mikrotik" :
+              "generic"
+            );
             st().setDetectedOs(tab.sessionId, initialOs);
             st().updateTab(tab.id, { detectedOs: initialOs });
           }
@@ -268,7 +309,13 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
         }
         connRef.current = connId;
         const sess = st().workspace.sessions.find((x) => x.id === tab.sessionId);
-        const initialOs: DetectedOs = sess?.osProfile ?? (sess?.deviceType === "linux_server" ? "linux" : "generic");
+        const initialOs: DetectedOs = sess?.osProfile ?? (
+          sess?.deviceType === "linux_server" ? "linux" :
+          sess?.deviceType === "core" || sess?.deviceType === "distribution" || sess?.deviceType === "access" ? "cisco_ios" :
+          sess?.deviceType === "industrial" ? "kt_nos" :
+          sess?.deviceType === "mikrotik" ? "mikrotik" :
+          "generic"
+        );
         st().setDetectedOs(tab.sessionId, initialOs);
         st().updateTab(tab.id, { connId, status: "connected", detectedOs: initialOs });
       })

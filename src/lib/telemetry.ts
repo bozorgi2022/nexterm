@@ -25,6 +25,7 @@ export interface SessionMetrics {
   uptime: string;
   uptimeSecs: number;
   loggedUsers: number;
+  osVersion?: string; // e.g. "v15.2(7)E7", "Ubuntu 22.04", "RouterOS 7.16", "Kernel 6.8.0"
   connectedAt: number; // unix timestamp ms
   lastUpdate: number;
 }
@@ -229,6 +230,62 @@ class SessionTelemetryManager {
       const ciscoUpMatch = raw.match(/uptime is\s*([^\r\n]+)/i);
       if (ciscoUpMatch) {
         t.metrics.uptime = ciscoUpMatch[1].trim().split(",").slice(0, 2).join(",");
+      }
+    }
+
+    // 6. OS & Switch Version detection:
+    if (!t.metrics.osVersion) {
+      // Cisco IOS / IOS-XE / NX-OS
+      const ciscoVerMatch =
+        raw.match(/Cisco IOS Software.*Version\s+([0-9A-Za-z().-]+)/i) ||
+        raw.match(/IOS\s*\(tm\).*Version\s+([0-9A-Za-z().-]+)/i) ||
+        raw.match(/Cisco.*(?:NX-OS|Nexus).*Version\s+([0-9A-Za-z().-]+)/i) ||
+        raw.match(/,\s*Version\s+([0-9]+(?:\.[0-9]+)+[A-Za-z0-9().-]*)/i) ||
+        raw.match(/System image file is "(?:flash:|bootflash:|disk0:)?([a-zA-Z0-9_.-]+)"/i);
+
+      if (ciscoVerMatch) {
+        let v = ciscoVerMatch[1].trim().replace(/,$/, "");
+        if (v.endsWith(".bin")) {
+          // e.g. c2960x-universalk9-mz.152-7.E7.bin -> 15.2(7)E7
+          const binVer = v.match(/\.([0-9]+)-([0-9]+)\.([A-Za-z0-9]+)/);
+          v = binVer ? `${binVer[1]}.${binVer[2]}(${binVer[3]})` : v;
+        }
+        t.metrics.osVersion = v.startsWith("v") || v.startsWith("V") ? v : `v${v}`;
+      } else {
+        // Linux: Ubuntu, Debian, CentOS, RHEL, AlmaLinux, Rocky, Kernel
+        const ubuntuMatch =
+          raw.match(/Welcome to (Ubuntu\s+[0-9.]+(?:\.[0-9]+)?(?:\s+LTS)?)/i) ||
+          raw.match(/(Ubuntu\s+[0-9.]+(?:\.[0-9]+)?(?:\s+LTS)?)/i);
+        const debianMatch = raw.match(/(Debian GNU\/Linux\s+[0-9]+(?:\.[0-9]+)?)/i);
+        const rhelMatch = raw.match(/((?:Red Hat Enterprise|CentOS|AlmaLinux|Rocky)\s+Linux(?:\s+release)?\s+[0-9.]+)/i);
+        const prettyMatch = raw.match(/PRETTY_NAME="([^"]+)"/i);
+        const kernelMatch = raw.match(/Linux\s+([a-zA-Z0-9_.-]+)\s+([0-9]+\.[0-9]+\.[0-9]+[-\w.]*)/i);
+
+        if (prettyMatch) {
+          t.metrics.osVersion = prettyMatch[1].trim();
+        } else if (ubuntuMatch) {
+          t.metrics.osVersion = ubuntuMatch[1].trim();
+        } else if (debianMatch) {
+          t.metrics.osVersion = debianMatch[1].trim();
+        } else if (rhelMatch) {
+          t.metrics.osVersion = rhelMatch[1].trim();
+        } else if (kernelMatch) {
+          t.metrics.osVersion = `Kernel ${kernelMatch[2]}`;
+        } else {
+          // MikroTik RouterOS
+          const mtMatch =
+            raw.match(/MikroTik RouterOS\s+([0-9.]+)/i) ||
+            raw.match(/RouterOS\s+v?([0-9.]+)/i);
+          if (mtMatch) {
+            t.metrics.osVersion = `v${mtMatch[1]}`;
+          } else {
+            // KT-NOS
+            const ktMatch = raw.match(/KT-NOS.*Version\s+([0-9.]+)/i);
+            if (ktMatch) {
+              t.metrics.osVersion = `v${ktMatch[1]}`;
+            }
+          }
+        }
       }
     }
   }

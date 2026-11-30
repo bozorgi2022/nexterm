@@ -77,15 +77,20 @@ export function SessionStatusBar({ tab }: { tab: Tab }) {
     >
       {/* Left side: OS Icon, Profile, CPU, RAM, Disk */}
       <div className="flex items-center gap-3 shrink-0">
-        {/* OS Icon & Badge */}
+        {/* OS Icon, Name & Version Badge */}
         <div
-          className="flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-navy-900 border border-navy-700/80 cursor-default hover:border-cyan-500/40 transition-colors"
-          title={`${osInfo.name} — ${session?.host ?? ""}:${session?.port ?? 22} (${session?.protocol ?? "ssh"})`}
+          className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-navy-900 border border-navy-700/80 cursor-default hover:border-cyan-500/40 transition-colors"
+          title={`${osInfo.name} ${metrics.osVersion ? `(${metrics.osVersion})` : ""} — ${session?.host ?? ""}:${session?.port ?? 22} (${session?.protocol ?? "ssh"})`}
         >
           {osInfo.icon}
           <span className="font-semibold text-slate-200 tracking-tight text-[10.5px]">
             {osInfo.name}
           </span>
+          {metrics.osVersion && (
+            <span className="rounded bg-cyan-500/15 border border-cyan-400/30 px-1.5 py-0.2 text-[9.5px] font-mono text-cyan-300 font-semibold tracking-wide">
+              {metrics.osVersion}
+            </span>
+          )}
         </div>
 
         {/* CPU Usage */}
@@ -252,6 +257,24 @@ function getOsBadge(os: OsProfile, deviceType?: string) {
         icon: <Factory size={13} className="text-amber-400 shrink-0" />,
       };
     default:
+      if (deviceType === "core" || deviceType === "distribution" || deviceType === "access") {
+        return {
+          name: "Cisco IOS",
+          icon: <Waypoints size={13} className="text-sky-300 shrink-0" />,
+        };
+      }
+      if (deviceType === "industrial") {
+        return {
+          name: "KT-NOS",
+          icon: <Factory size={13} className="text-amber-400 shrink-0" />,
+        };
+      }
+      if (deviceType === "mikrotik") {
+        return {
+          name: "MikroTik",
+          icon: <Shield size={13} className="text-orange-400 shrink-0" />,
+        };
+      }
       if (deviceType === "linux_server") {
         return {
           name: "Linux",
