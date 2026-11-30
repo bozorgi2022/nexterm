@@ -45,8 +45,24 @@ export function SessionStatusBar({ tab }: { tab: Tab }) {
     }
   };
 
-  const osProfile = (tab.detectedOs as OsProfile) || (detected as OsProfile) || session?.osProfile || "generic";
-  const osInfo = getOsBadge(osProfile, session?.deviceType);
+  const rawOs = tab.detectedOs || detected || session?.osProfile || "generic";
+  const inferredOs: OsProfile | "windows" =
+    rawOs !== "generic"
+      ? rawOs
+      : metrics.osVersion?.startsWith("IOS-XE") || metrics.osVersion?.startsWith("IOS ")
+        ? "cisco_ios"
+        : metrics.osVersion?.startsWith("NX-OS")
+          ? "cisco_nxos"
+          : metrics.osVersion?.startsWith("RouterOS")
+            ? "mikrotik"
+            : metrics.osVersion?.startsWith("KT-NOS")
+              ? "kt_nos"
+              : metrics.osVersion?.startsWith("Win ")
+                ? "windows"
+                : metrics.osVersion && /ubuntu|debian|centos|alma|rocky|alpine|fedora|red hat|oracle|kernel/i.test(metrics.osVersion)
+                  ? "linux"
+                  : "generic";
+  const osInfo = getOsBadge(inferredOs, session?.deviceType);
 
   const cpuColor =
     metrics.cpuPercent >= 80
@@ -242,8 +258,17 @@ export function SessionStatusBar({ tab }: { tab: Tab }) {
 }
 
 /** OS Icon and friendly label */
-function getOsBadge(os: OsProfile, deviceType?: string) {
+function getOsBadge(os: OsProfile | "windows", deviceType?: string) {
   switch (os) {
+    case "windows":
+      return {
+        name: "Windows",
+        icon: (
+          <svg className="h-3.5 w-3.5 text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3 5.557L10.373 4.5v6.527H3V5.557zm0 12.886l7.373 1.057v-6.527H3v5.47zm8.397 1.203L21 21.3V11.027h-9.603v8.619zm0-15.292v8.673H21V2.7l-9.603 1.654z" />
+          </svg>
+        ),
+      };
     case "linux":
       return {
         name: "Linux",

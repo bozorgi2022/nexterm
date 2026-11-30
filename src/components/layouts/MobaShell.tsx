@@ -202,7 +202,7 @@ export function MobaShell({
                 <>
                   <MenuItemBtn icon={<Zap size={13} />} label={t("macroTitle")} onClick={() => runMenuAction(() => st().openDialog("macros", true))} />
                   <MenuItemBtn icon={<Radio size={13} />} label={t("multiExec")} onClick={() => runMenuAction(() => st().setMultiExec(!multiExec))} />
-                  <MenuItemBtn icon={<Highlighter size={13} />} label={t("syntaxColors" as never) || "Syntax Colors"} onClick={() => runMenuAction(() => st().openDialog("syntaxColors", true))} />
+                  <MenuItemBtn icon={<Highlighter size={13} />} label={t("syntaxColors")} onClick={() => runMenuAction(() => st().openDialog("syntaxColors", true))} />
                 </>
               )}
               {openMenu === "help" && (

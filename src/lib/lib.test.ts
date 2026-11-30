@@ -6,6 +6,7 @@ import { matchesCategory, matchesQuery, matchesStatus, sessionLabel } from "./se
 import { clickSelect, toggleGroup } from "./selection";
 import { missingKeys, translate } from "./i18n";
 import { UI_LAYOUTS } from "./layouts";
+import { telemetry } from "./telemetry";
 import { getTheme, getThemesForLayout, THEMES } from "./themes";
 import { buildTree, deleteFolder, effectiveCredential, folderPath, moveFolder, moveSessions, recentSessions, shiftFolder, visibleSessionIds } from "./tree";
 
@@ -194,5 +195,54 @@ describe("layouts and themes", () => {
       expect(def.id).toBe(layout.defaultThemeId);
       expect(def.layout).toBe(layout.id);
     }
+  });
+});
+
+describe("telemetry OS & version parsing", () => {
+  it("parses Linux VPS os-release, ANSI banners, RAM, Disk, and uptime", () => {
+    const id = "test-vps-1";
+    telemetry.remove(id);
+    telemetry.feedStream(
+      id,
+      "\x1b[32mPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\x1b[0m\nLinux vps 6.8.0-45-generic\n 14:22:01 up 12 days,  4:15,  2 users,  load average: 0.50, 0.40, 0.30\nMem:   4096   1024   2048\n/dev/vda1   40G   12G   26G  31% /\n",
+    );
+    const m = telemetry.get(id);
+    expect(m.osVersion).toBe("Ubuntu 24.04.1 LTS");
+    expect(m.ramTotalGb).toBe(4);
+    expect(m.ramUsedGb).toBe(1);
+    expect(m.ramPercent).toBe(25);
+    expect(m.diskTotalGb).toBe(40);
+    expect(m.diskUsedGb).toBe(12);
+    expect(m.diskPercent).toBe(31);
+    expect(m.loggedUsers).toBe(2);
+    expect(m.uptime).toBe("12d 4h 15m");
+    telemetry.remove(id);
+  });
+
+  it("parses Cisco IOS / IOS-XE and MikroTik RouterOS versions", () => {
+    const ciscoId = "test-cisco-1";
+    telemetry.remove(ciscoId);
+    telemetry.feedStream(
+      ciscoId,
+      "Cisco IOS XE Software, Version 17.09.04a\nSW-CORE uptime is 3 weeks, 2 days, 4 hours\nCPU utilization for five seconds: 18%/2%;\n",
+    );
+    const cm = telemetry.get(ciscoId);
+    expect(cm.osVersion).toBe("IOS-XE 17.09.04a");
+    expect(cm.cpuPercent).toBe(18);
+    expect(cm.uptime).toBe("3 weeks, 2 days");
+    telemetry.remove(ciscoId);
+
+    const mtId = "test-mt-1";
+    telemetry.remove(mtId);
+    telemetry.feedStream(
+      mtId,
+      "  uptime: 5w2d14h\n  version: 7.16.2 (stable)\n  cpu-load: 14%\n  free-memory: 128.0MiB\n  total-memory: 256.0MiB\n",
+    );
+    const mm = telemetry.get(mtId);
+    expect(mm.osVersion).toBe("RouterOS 7.16.2");
+    expect(mm.cpuPercent).toBe(14);
+    expect(mm.ramPercent).toBe(50);
+    expect(mm.uptime).toBe("5w2d14h");
+    telemetry.remove(mtId);
   });
 });

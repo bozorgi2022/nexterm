@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ExitDetector, shouldAutoClose } from "../lib/exitDetect";
 import { createHighlighter } from "../lib/highlight";
 import { api, errorMessage } from "../lib/ipc";
-import { telemetry } from "../lib/telemetry";
+import { stripAnsi, telemetry } from "../lib/telemetry";
 import { termRegistry } from "../lib/termRegistry";
 import { getTerminalTheme } from "../lib/themes";
 import { TERMINAL_FONTS } from "../lib/fonts";
@@ -14,7 +14,8 @@ import { useApp } from "../store/useApp";
 import type { Tab, TermEvent } from "../types";
 import type { DetectedOs } from "./OsIcon";
 
-function detectOsFromStream(data: string, currentOs?: string | null): DetectedOs | null {
+function detectOsFromStream(rawData: string, currentOs?: string | null): DetectedOs | null {
+  const data = stripAnsi(rawData);
   const isCisco = currentOs === "cisco_ios" || currentOs === "cisco_nxos";
 
   // 1. Cisco IOS / Catalyst / IOS-XE
@@ -243,16 +244,31 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
         case "data": {
           telemetry.recordRx(tab.id, ev.data.length);
           telemetry.feedStream(tab.id, ev.data);
+          const liveTab = st().tabs.find((x) => x.id === tab.id);
           const sess = st().workspace.sessions.find((x) => x.id === tab.sessionId);
-          const currentOs = tab.detectedOs || st().detectedOs?.[tab.sessionId] || sess?.osProfile;
+          const currentOs = liveTab?.detectedOs || st().detectedOs?.[tab.sessionId] || sess?.osProfile;
           const detected = detectOsFromStream(ev.data, currentOs);
           if (detected) {
             st().setDetectedOs(tab.sessionId, detected);
-            if (tab.detectedOs !== detected) {
+            if (liveTab?.detectedOs !== detected) {
               st().updateTab(tab.id, { detectedOs: detected });
             }
           }
           term.write(st().settings.highlightEnabled ? hl.process(ev.data, st().settings.syntaxColors) : ev.data);
+          break;
+        }
+        case "telemetry": {
+          telemetry.feedStream(tab.id, ev.data);
+          const liveTab = st().tabs.find((x) => x.id === tab.id);
+          const sess = st().workspace.sessions.find((x) => x.id === tab.sessionId);
+          const currentOs = liveTab?.detectedOs || st().detectedOs?.[tab.sessionId] || sess?.osProfile;
+          const detected = detectOsFromStream(ev.data, currentOs);
+          if (detected) {
+            st().setDetectedOs(tab.sessionId, detected);
+            if (liveTab?.detectedOs !== detected) {
+              st().updateTab(tab.id, { detectedOs: detected });
+            }
+          }
           break;
         }
         case "status": {

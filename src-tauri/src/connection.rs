@@ -20,6 +20,8 @@ pub enum TermEvent {
     /// connecting | authenticating | connected | error
     Status { state: String, message: String },
     Data { data: String },
+    /// Background telemetry / OS-version probe output (never printed to xterm).
+    Telemetry { data: String },
     /// `clean` = the remote side ended the session normally (exit/logout/quit/Ctrl+D).
     #[serde(rename_all = "camelCase")]
     Closed { reason: String, clean: bool, exit_status: Option<u32> },
@@ -94,6 +96,10 @@ impl Connection {
 
     pub fn status(&self, state: &str, message: impl Into<String>) {
         let _ = self.events.lock().unwrap().send(TermEvent::Status { state: state.into(), message: message.into() });
+    }
+
+    pub fn telemetry(&self, data: impl Into<String>) {
+        let _ = self.events.lock().unwrap().send(TermEvent::Telemetry { data: data.into() });
     }
 
     pub fn closed(&self, reason: impl Into<String>, clean: bool, exit_status: Option<u32>) {

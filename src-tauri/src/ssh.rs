@@ -7,7 +7,7 @@ use crate::prompt;
 use crate::state::AppState;
 use pulseterm_core::autologin::AutoLogin;
 use pulseterm_core::known_hosts::{randomart, randomart_title, HostKeyStatus};
-use pulseterm_core::model::{AuthMethod, Credential, Session, SshProfile, Workspace};
+use pulseterm_core::model::{AuthMethod, Credential, DeviceType, OsProfile, Session, SshProfile, Workspace};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::{decode_secret_key, HashAlg, PrivateKeyWithHashAlg, PublicKey};
 use russh::{cipher, kex, mac, ChannelMsg, Disconnect, MethodKind, MethodSet, Preferred};
@@ -441,6 +441,7 @@ pub async fn run(app: AppHandle, conn: Arc<Connection>, session: Session, ws: Wo
         ch.request_pty(false, "xterm-256color", cols as u32, rows as u32, 0, 0, &[]).await?;
         ch.request_shell(false).await?;
         conn.status("connected", format!("Connected to {}", session.host));
+        tokio::spawn(probe_remote_telemetry(link.clone(), conn.clone(), session.clone()));
         let mut exit_status = None;
         loop {
             tokio::select! {
@@ -483,6 +484,75 @@ pub async fn run(app: AppHandle, conn: Arc<Connection>, session: Session, ws: Wo
             conn.status("error", e.message.clone());
             conn.closed(e.message, false, None);
         }
+    }
+}
+
+/// Execute a single non-interactive command over an auxiliary SSH exec channel.
+/// Never touches the user's interactive PTY shell; times out cleanly if unsupported.
+async fn exec_probe_cmd(link: &SshLink, cmd: &str, timeout_secs: u64) -> Option<String> {
+    let run = async {
+        let mut ch = link.handle.channel_open_session().await.ok()?;
+        ch.exec(true, cmd.as_bytes()).await.ok()?;
+        let mut buf: Vec<u8> = Vec::with_capacity(2048);
+        while let Some(msg) = ch.wait().await {
+            match msg {
+                ChannelMsg::Data { ref data } | ChannelMsg::ExtendedData { ref data, .. } => {
+                    buf.extend_from_slice(data);
+                    if buf.len() >= 6144 {
+                        break;
+                    }
+                }
+                ChannelMsg::Eof | ChannelMsg::Close => break,
+                _ => {}
+            }
+        }
+        let _ = ch.close().await;
+        if buf.is_empty() {
+            None
+        } else {
+            Some(String::from_utf8_lossy(&buf).into_owned())
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(timeout_secs), run).await.ok().flatten()
+}
+
+/// Silently gather OS type, version, uptime, CPU, RAM and Disk over a separate SSH exec channel
+/// so the Status Bar immediately shows real version & telemetry without cluttering the terminal.
+async fn probe_remote_telemetry(link: Arc<SshLink>, conn: Arc<Connection>, session: Session) {
+    // Give the interactive shell a tiny head start so login feels instantaneous.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+
+    const LINUX_PROBE: &str =
+        "sh -c 'cat /etc/os-release 2>/dev/null; uname -sr 2>/dev/null; uptime 2>/dev/null; free -m 2>/dev/null; df -BG / 2>/dev/null'";
+    const CISCO_PROBE: &str = "show version";
+    const MIKROTIK_PROBE: &str = "/system resource print";
+
+    let primary_cmd = match session.os_profile {
+        OsProfile::Mikrotik => MIKROTIK_PROBE,
+        OsProfile::CiscoIos | OsProfile::CiscoNxos | OsProfile::KtNos => CISCO_PROBE,
+        OsProfile::Linux => LINUX_PROBE,
+        OsProfile::Generic => match session.device_type {
+            DeviceType::Mikrotik => MIKROTIK_PROBE,
+            DeviceType::Core | DeviceType::Distribution | DeviceType::Access | DeviceType::Industrial => CISCO_PROBE,
+            _ => LINUX_PROBE,
+        },
+    };
+
+    if let Some(out) = exec_probe_cmd(&link, primary_cmd, 4).await {
+        let lower = out.to_ascii_lowercase();
+        // Auto-fallback if a switch was saved as Generic/Other and rejected the Linux sh probe
+        if primary_cmd == LINUX_PROBE && (lower.contains("invalid input") || lower.contains("unknown command") || lower.contains("syntax error")) {
+            if let Some(cisco_out) = exec_probe_cmd(&link, CISCO_PROBE, 4).await {
+                conn.telemetry(cisco_out);
+                return;
+            }
+        } else if primary_cmd == LINUX_PROBE && lower.contains("bad command name") {
+            if let Some(mt_out) = exec_probe_cmd(&link, MIKROTIK_PROBE, 4).await {
+                conn.telemetry(mt_out);
+                return;
+            }
+        }
+        conn.telemetry(out);
     }
 }
 

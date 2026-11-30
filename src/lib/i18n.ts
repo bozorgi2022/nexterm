@@ -329,6 +329,7 @@ const en = {
   quickJumpPh: "Quick search hosts & connect…",
   startRemoteSession: "Start Remote Session",
   allGroups: "All Groups",
+  syntaxColors: "Syntax Colors",
 };
 
 export type Key = keyof typeof en;
@@ -660,6 +661,7 @@ const fa: Record<Key, string> = {
   quickJumpPh: "جستجوی سریع و اتصال فوری…",
   startRemoteSession: "شروع نشست راه دور",
   allGroups: "همه گروه‌ها",
+  syntaxColors: "تنظیم رنگ‌های هایلایت",
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { en, fa };

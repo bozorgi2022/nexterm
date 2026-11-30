@@ -232,6 +232,7 @@ export interface PortInfo {
 export type TermEvent =
   | { type: "status"; state: "connecting" | "authenticating" | "connected" | "error"; message: string }
   | { type: "data"; data: string }
+  | { type: "telemetry"; data: string }
   | { type: "closed"; reason: string; clean: boolean; exitStatus: number | null };
 
 export type HostKeyCheck =
