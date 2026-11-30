@@ -52,19 +52,19 @@ export function HomeScreen() {
               v{APP_VERSION}
             </span>
           </h1>
-          <p className="mt-2 max-w-2xl text-[14px] leading-7 text-slate-400">{t("homeIntro")}</p>
+          <p className="mt-2 w-[90%] text-[14px] leading-relaxed text-slate-300">{t("homeIntro")}</p>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4" dir="ltr">
-          <Action icon={<Plus size={18} />} title={t("newSession")} onClick={() => st().openDialog("sessionEditor", { session: null, folderId: null })} />
-          <Action icon={<FolderPlus size={18} />} title={t("newFolder")} onClick={() => st().openDialog("folderEditor", { folder: null, parentId: null })} />
-          <Action icon={<ArrowDownUp size={18} />} title={t("homeImport")} sub={t("homeImportSub")} onClick={() => st().openDialog("importExport", "import")} />
-          <Action icon={<KeyRound size={18} />} title={t("homeCreds")} sub={`${creds.length} ${t("stored")}`} onClick={() => st().openDialog("credentials", true)} />
+        <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4" dir={fa ? "rtl" : "ltr"}>
+          <Action icon={<Plus size={18} />} title={t("newSession")} fa={fa} onClick={() => st().openDialog("sessionEditor", { session: null, folderId: null })} />
+          <Action icon={<FolderPlus size={18} />} title={t("newFolder")} fa={fa} onClick={() => st().openDialog("folderEditor", { folder: null, parentId: null })} />
+          <Action icon={<ArrowDownUp size={18} />} title={t("homeImport")} sub={t("homeImportSub")} fa={fa} onClick={() => st().openDialog("importExport", "import")} />
+          <Action icon={<KeyRound size={18} />} title={t("homeCreds")} sub={`${creds.length} ${t("stored")}`} fa={fa} onClick={() => st().openDialog("credentials", true)} />
         </div>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-[2fr_1fr]">
-          <div className="panel p-4" dir="ltr">
-            <h3 className={`mb-2 flex items-center gap-2 text-[13px] font-semibold text-slate-200 ${fa ? "fa flex-row-reverse justify-end" : ""}`}>
+        <div className="mt-6 grid gap-4 md:grid-cols-[2fr_1fr]" dir={fa ? "rtl" : "ltr"}>
+          <div className="panel p-4" dir={fa ? "rtl" : "ltr"}>
+            <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-semibold text-slate-200">
               <Clock size={14} className="text-cyan-300" /> {t("recent")}
             </h3>
             {recent.length ? (
@@ -73,7 +73,7 @@ export function HomeScreen() {
                   <button
                     key={s.id}
                     onClick={() => st().openSessions([s.id])}
-                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left transition hover:bg-navy-800"
+                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 ${fa ? "text-right" : "text-left"} transition hover:bg-navy-800`}
                     title={`${s.name} — ${s.host}`}
                   >
                     <DeviceIcon type={s.deviceType} size={14} telnet={s.protocol === "telnet"} />
@@ -94,7 +94,7 @@ export function HomeScreen() {
               <p className={`py-4 text-[12px] text-slate-500 ${fa ? "fa text-right" : ""}`}>{t("recentEmpty")}</p>
             )}
           </div>
-          <div className="grid content-start gap-3" dir="ltr">
+          <div className="grid content-start gap-3" dir={fa ? "rtl" : "ltr"}>
             <Stat label={t("sessions")} value={ws.sessions.length} />
             <Stat label={t("folders")} value={ws.folders.length} />
             <Stat label={t("macros")} value={ws.macros.length} />
@@ -102,7 +102,7 @@ export function HomeScreen() {
         </div>
 
         {ws.sessions.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2" dir="ltr">
+          <div className="mt-3 flex flex-wrap gap-2" dir={fa ? "rtl" : "ltr"}>
             {(Object.keys(byType) as DeviceType[]).map((d) => (
               <span key={d} className="flex items-center gap-1.5 rounded-md border border-navy-700 bg-navy-900 px-2.5 py-1 text-[12px] text-slate-300">
                 <DeviceIcon type={d} size={13} /> {DEVICE_LABELS[d]} <b className="text-slate-100">{byType[d]}</b>
@@ -144,12 +144,15 @@ export function HomeScreen() {
   );
 }
 
-function Action({ icon, title, sub, onClick }: { icon: ReactNode; title: string; sub?: string; onClick: () => void }) {
+function Action({ icon, title, sub, fa, onClick }: { icon: ReactNode; title: string; sub?: string; fa?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="panel group flex flex-col items-start gap-2 p-4 text-left transition hover:border-cyan-400/50 hover:shadow-glow">
+    <button
+      onClick={onClick}
+      className={`panel group flex flex-col ${fa ? "items-start text-right" : "items-start text-left"} gap-2.5 p-4 transition hover:border-cyan-400/50 hover:shadow-glow`}
+    >
       <span className="rounded-md bg-cyan-500/10 p-2 text-cyan-300 transition group-hover:bg-cyan-500/20">{icon}</span>
       <span className="text-[13px] font-semibold text-slate-100">{title}</span>
-      {sub && <span className="text-[11px] text-slate-500">{sub}</span>}
+      {sub && <span className="text-[11px] text-slate-400 leading-snug">{sub}</span>}
     </button>
   );
 }
@@ -157,8 +160,8 @@ function Action({ icon, title, sub, onClick }: { icon: ReactNode; title: string;
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="panel flex items-baseline justify-between px-4 py-3">
-      <span className="text-[12px] uppercase tracking-wider text-slate-500">{label}</span>
-      <span className="text-2xl font-semibold text-slate-100">{value}</span>
+      <span className="text-[12px] uppercase tracking-wider text-slate-400">{label}</span>
+      <span className="text-2xl font-semibold font-mono text-slate-100">{value}</span>
     </div>
   );
 }

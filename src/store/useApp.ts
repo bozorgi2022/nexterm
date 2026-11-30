@@ -480,9 +480,25 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   runMacro(m, tabId) {
-    get().sendToTerminals(expandMacro(m), tabId);
-    const id = tabId ?? get().activeTabId;
-    if (id) termRegistry.get(id)?.focus();
+    const { tabs, multiExec, activeTabId } = get();
+    const origin = tabs.find((t) => t.id === (tabId ?? activeTabId));
+    const broadcast = multiExec && (!origin || !origin.excluded);
+    const targets = broadcast
+      ? tabs.filter((t) => t.connId && !t.excluded && t.status === "connected").map((t) => t.id)
+      : origin?.connId
+        ? [origin.id]
+        : [];
+
+    if (!targets.length) return;
+
+    // Send Ctrl+C (\x03) first to abort any active pager (e.g. Cisco/Linux --More--)
+    // or running process, then after a 75ms tick send the macro command cleanly.
+    deliver(targets, "\x03");
+    setTimeout(() => {
+      get().sendToTerminals(expandMacro(m), tabId);
+      const id = tabId ?? get().activeTabId;
+      if (id) termRegistry.get(id)?.focus();
+    }, 75);
   },
 
   setSelection(selection) {

@@ -309,7 +309,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const fa: Record<Key, string> = {
-  importExport: "ورود / خروج",
+  importExport: "انتقال نشست‌ها (Import/Export)",
   credentials: "رمزها",
   hostKeys: "کلید هاست‌ها",
   backups: "بکاپ‌ها",
@@ -359,8 +359,8 @@ const fa: Record<Key, string> = {
   homeTitle: "به NexTerm خوش آمدید",
   homeIntro:
     "ترمینال یکپارچه برای SSH، Telnet، SFTP و کنسول سریال — برای سرورهای لینوکس، سوئیچ‌های Cisco IOS / NX-OS، سوئیچ‌های صنعتی KT-NOS، میکروتیک و فایروال‌ها. از سایدبار یک یا چند دستگاه را انتخاب کنید و Enter بزنید.",
-  homeImport: "ورود نشست‌ها",
-  homeImportSub: "MobaXterm · PuTTY · ssh config · CSV",
+  homeImport: "درون‌ریزی نشست‌ها",
+  homeImportSub: "MobaXterm · PuTTY · SSH Config · CSV",
   homeCreds: "پروفایل‌های رمز",
   stored: "ذخیره‌شده",
   folders: "فولدرها",
