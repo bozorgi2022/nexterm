@@ -34,6 +34,13 @@ export interface ThemeDef {
   nameFa: string;
   mode: "dark" | "light";
   glass?: boolean;
+  chrome?: {
+    headerBg?: string;
+    ribbonBg?: string;
+    ribbonGradient?: string;
+    ribbonFg?: string;
+    canvasGradient?: string;
+  };
   preview: {
     bg: string;
     surface: string;
@@ -1253,6 +1260,13 @@ export function applyTheme(id?: string, layoutId?: UiLayoutId): void {
   root.style.setProperty("--pt-accent-soft", t.rgb.accentSoft);
   root.style.setProperty("--pt-accent-dim", t.rgb.accentDim);
   root.style.setProperty("--pt-btn-primary-text", t.rgb.btnPrimaryText);
+
+  root.style.setProperty("--pt-term-bg", t.terminal.background);
+  root.style.setProperty("--pt-header-bg", t.chrome?.headerBg ?? `rgb(${t.rgb.navy950})`);
+  root.style.setProperty("--pt-ribbon-bg", t.chrome?.ribbonBg ?? `rgb(${t.rgb.navy900})`);
+  root.style.setProperty("--pt-ribbon-gradient", t.chrome?.ribbonGradient ?? (t.chrome?.ribbonBg ?? `rgb(${t.rgb.navy900})`));
+  root.style.setProperty("--pt-ribbon-fg", t.chrome?.ribbonFg ?? `rgb(${t.rgb.slate200})`);
+  root.style.setProperty("--pt-canvas-gradient", t.chrome?.canvasGradient ?? `rgb(${t.rgb.navy950})`);
 }
 
 export function getTerminalTheme(id?: string): TerminalThemeConfig {

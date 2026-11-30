@@ -293,7 +293,10 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
       </header>
 
       {/* Terminal View full pane */}
-      <main className="relative flex-1 min-h-0 bg-navy-950 flex flex-col">
+      <main
+        className="relative flex-1 min-h-0 flex flex-col"
+        style={{ backgroundColor: "var(--pt-term-bg, rgb(var(--pt-navy-950)))" }}
+      >
         <div className="relative flex-1 min-h-0">
           <TerminalView tab={tab} visible={true} />
         </div>

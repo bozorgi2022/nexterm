@@ -33,51 +33,51 @@ const CATEGORY_META: Record<
   all: {
     Icon: Layers,
     activeBg: "bg-cyan-500/20 shadow-cyan-500/10",
-    activeText: "text-cyan-200 font-semibold",
+    activeText: "text-slate-100 font-semibold",
     activeBorder: "border-cyan-400/60 ring-1 ring-cyan-400/30",
     iconColor: "text-cyan-400",
   },
   linux: {
     Icon: Server,
     activeBg: "bg-emerald-500/20 shadow-emerald-500/10",
-    activeText: "text-emerald-200 font-semibold",
+    activeText: "text-slate-100 font-semibold",
     activeBorder: "border-emerald-400/60 ring-1 ring-emerald-400/30",
-    iconColor: "text-emerald-400",
+    iconColor: "text-emerald-500",
   },
   core: {
     Icon: Waypoints,
     activeBg: "bg-fuchsia-500/20 shadow-fuchsia-500/10",
-    activeText: "text-fuchsia-200 font-semibold",
+    activeText: "text-slate-100 font-semibold",
     activeBorder: "border-fuchsia-400/60 ring-1 ring-fuchsia-400/30",
-    iconColor: "text-fuchsia-400",
+    iconColor: "text-fuchsia-500",
   },
   distribution: {
     Icon: Split,
     activeBg: "bg-violet-500/20 shadow-violet-500/10",
-    activeText: "text-violet-200 font-semibold",
+    activeText: "text-slate-100 font-semibold",
     activeBorder: "border-violet-400/60 ring-1 ring-violet-400/30",
-    iconColor: "text-violet-400",
+    iconColor: "text-violet-500",
   },
   access: {
     Icon: Network,
     activeBg: "bg-sky-500/20 shadow-sky-500/10",
-    activeText: "text-sky-200 font-semibold",
+    activeText: "text-slate-100 font-semibold",
     activeBorder: "border-sky-400/60 ring-1 ring-sky-400/30",
-    iconColor: "text-sky-400",
+    iconColor: "text-sky-500",
   },
   industrial: {
     Icon: Factory,
     activeBg: "bg-amber-500/20 shadow-amber-500/10",
-    activeText: "text-amber-200 font-semibold",
+    activeText: "text-slate-100 font-semibold",
     activeBorder: "border-amber-400/60 ring-1 ring-amber-400/30",
-    iconColor: "text-amber-400",
+    iconColor: "text-amber-500",
   },
   router: {
     Icon: Shield,
     activeBg: "bg-rose-500/20 shadow-rose-500/10",
-    activeText: "text-rose-200 font-semibold",
+    activeText: "text-slate-100 font-semibold",
     activeBorder: "border-rose-400/60 ring-1 ring-rose-400/30",
-    iconColor: "text-rose-400",
+    iconColor: "text-rose-500",
   },
 };
 
@@ -218,7 +218,7 @@ export function Sidebar() {
                 {count > 0 && (
                   <span
                     className={`ml-0.5 rounded-full px-1.5 py-0.2 text-[9.5px] font-mono leading-none transition-colors ${
-                      active ? "bg-white/15 text-white font-bold" : "bg-navy-800 text-slate-500 group-hover:text-slate-300"
+                      active ? "bg-accent text-[rgb(var(--pt-btn-primary-text))] font-bold" : "bg-navy-800 text-slate-500 group-hover:text-slate-300"
                     }`}
                   >
                     {count}

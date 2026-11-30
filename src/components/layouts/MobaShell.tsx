@@ -10,6 +10,7 @@ import {
   Info,
   KeyRound,
   Languages,
+  LayoutTemplate,
   Lock,
   Monitor,
   Palette,
@@ -63,7 +64,7 @@ export function MobaShell({
 
   const [sideMode, setSideMode] = useState<MobaSidebarMode>("sessions");
   const [openMenu, setOpenMenu] = useState<MobaMenuKey>(null);
-  const [showThemeModal, setShowThemeModal] = useState(false);
+  const [pickerTab, setPickerTab] = useState<"layouts" | "themes" | null>(null);
   const { handleToggleMaximize } = useWindowControls();
 
   const activeTab = tabs.find((x) => x.id === activeTabId);
@@ -100,7 +101,8 @@ export function MobaShell({
           const target = e.target as HTMLElement;
           if (target.hasAttribute("data-tauri-drag-region")) void handleToggleMaximize();
         }}
-        className="relative flex h-7 shrink-0 items-center border-b border-navy-700 bg-navy-950 pl-2 pr-0 text-[11.5px] text-slate-300 select-none"
+        style={{ background: "var(--pt-header-bg)", color: "var(--pt-ribbon-fg)" }}
+        className="relative flex h-7 shrink-0 items-center border-b border-navy-700 pl-2 pr-0 text-[11.5px] select-none"
       >
         <div className="flex items-center gap-1.5 mr-3">
           <img src="/logo.svg" alt="NexTerm" className="h-4 w-4 shrink-0" />
@@ -139,15 +141,23 @@ export function MobaShell({
         <div className="flex items-center gap-1 mr-1">
           <button
             type="button"
-            onClick={() => setShowThemeModal(true)}
-            className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] hover:bg-navy-800 text-accent"
-            title={t("menuThemes")}
+            onClick={() => setPickerTab("layouts")}
+            className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] hover:bg-navy-800/40 text-slate-200"
+            title={t("uiLayoutTitle")}
           >
-            <Palette size={12} /> {t("layoutQuickBtn")}
+            <LayoutTemplate size={12} className="text-accent" /> {fa ? "قالب‌ها" : "Layouts"}
           </button>
           <button
             type="button"
-            className="rounded px-2 py-0.5 font-fa text-[11px] hover:bg-navy-800"
+            onClick={() => setPickerTab("themes")}
+            className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] hover:bg-navy-800/40 text-accent font-semibold"
+            title={t("themeLabel")}
+          >
+            <Palette size={12} /> {fa ? "تم‌های Moba" : "Moba Themes"}
+          </button>
+          <button
+            type="button"
+            className="rounded px-2 py-0.5 font-fa text-[11px] hover:bg-navy-800/40"
             onClick={() => st().updateSettings({ language: fa ? "en" : "fa" })}
             title={t("languageTitle")}
           >
@@ -177,7 +187,7 @@ export function MobaShell({
                   <MenuItemBtn icon={<Rows2 size={13} />} label={t("layoutH")} onClick={() => runMenuAction(() => st().setLayout("hsplit"))} />
                   <MenuItemBtn icon={<Grid2x2 size={13} />} label={t("layoutGrid")} onClick={() => runMenuAction(() => st().setLayout("grid"))} />
                   <div className="my-1 border-t border-navy-700" />
-                  <MenuItemBtn icon={<Palette size={13} />} label={t("layoutQuickBtn")} onClick={() => runMenuAction(() => setShowThemeModal(true))} />
+                  <MenuItemBtn icon={<Palette size={13} />} label={t("layoutQuickBtn")} onClick={() => runMenuAction(() => setPickerTab("themes"))} />
                 </>
               )}
               {openMenu === "tools" && (
@@ -204,21 +214,24 @@ export function MobaShell({
       </div>
 
       {/* Row 2: MobaXterm Classic Icon-Above-Label Ribbon */}
-      <div className="flex h-[56px] shrink-0 items-center overflow-x-auto border-b border-navy-700 bg-navy-900 px-2 py-1 gap-1 select-none">
+      <div
+        style={{ background: "var(--pt-ribbon-gradient)", color: "var(--pt-ribbon-fg)" }}
+        className="flex h-[56px] shrink-0 items-center overflow-x-auto border-b border-navy-700 px-2 py-1 gap-1 select-none shadow-sm"
+      >
         {/* Session Group */}
         <RibbonBtn
           primary
-          icon={<Monitor size={19} />}
+          icon={<Monitor size={19} className="text-sky-500" />}
           label={fa ? "نشست جدید" : "Session"}
           onClick={() => st().openDialog("sessionEditor", { session: null, folderId: null })}
         />
         <RibbonBtn
-          icon={<FolderPlus size={18} />}
+          icon={<FolderPlus size={18} className="text-amber-500" />}
           label={fa ? "فولدر" : "Folder"}
           onClick={() => st().openDialog("folderEditor", { folder: null, parentId: null })}
         />
         <RibbonBtn
-          icon={<ArrowDownUp size={18} />}
+          icon={<ArrowDownUp size={18} className="text-emerald-500" />}
           label={fa ? "ورود/انتقال" : "Import"}
           onClick={() => st().openDialog("importExport", "import")}
         />
@@ -227,25 +240,25 @@ export function MobaShell({
         {/* Split Modes Group */}
         <RibbonBtn
           active={layout === "single"}
-          icon={<Square size={17} />}
+          icon={<Square size={17} className="text-indigo-500" />}
           label={fa ? "تک تب" : "1 Tab"}
           onClick={() => st().setLayout("single")}
         />
         <RibbonBtn
           active={layout === "vsplit"}
-          icon={<Columns2 size={17} />}
+          icon={<Columns2 size={17} className="text-indigo-500" />}
           label={fa ? "عمودی" : "2-Split V"}
           onClick={() => st().setLayout("vsplit")}
         />
         <RibbonBtn
           active={layout === "hsplit"}
-          icon={<Rows2 size={17} />}
+          icon={<Rows2 size={17} className="text-indigo-500" />}
           label={fa ? "افقی" : "2-Split H"}
           onClick={() => st().setLayout("hsplit")}
         />
         <RibbonBtn
           active={layout === "grid"}
-          icon={<Grid2x2 size={17} />}
+          icon={<Grid2x2 size={17} className="text-indigo-500" />}
           label={fa ? "چهار تایی" : "4-Way"}
           onClick={() => st().setLayout("grid")}
         />
@@ -254,18 +267,18 @@ export function MobaShell({
         {/* Terminal & Execution Group */}
         <RibbonBtn
           active={multiExec}
-          icon={<Radio size={18} className={multiExec ? "text-amber-400 animate-pulse" : ""} />}
+          icon={<Radio size={18} className={multiExec ? "text-orange-500 animate-pulse" : "text-orange-500"} />}
           label="MultiExec"
           onClick={() => st().setMultiExec(!multiExec)}
         />
         <RibbonBtn
           active={highlight}
-          icon={<Highlighter size={18} />}
+          icon={<Highlighter size={18} className="text-teal-500" />}
           label={fa ? "هایلایت" : "Syntax"}
           onClick={() => st().updateSettings({ highlightEnabled: !highlight })}
         />
         <RibbonBtn
-          icon={<Zap size={18} />}
+          icon={<Zap size={18} className="text-amber-500" />}
           label={fa ? "ماکروها" : "Macros"}
           onClick={() => st().openDialog("macros", true)}
         />
@@ -273,32 +286,37 @@ export function MobaShell({
 
         {/* Vault & Settings Group */}
         <RibbonBtn
-          icon={<KeyRound size={18} />}
+          icon={<KeyRound size={18} className="text-yellow-500" />}
           label={t("credentials")}
           onClick={() => st().openDialog("credentials", true)}
         />
         <RibbonBtn
-          icon={<Fingerprint size={18} />}
+          icon={<Fingerprint size={18} className="text-emerald-500" />}
           label={t("hostKeys")}
           onClick={() => st().openDialog("knownHosts", true)}
         />
         <RibbonBtn
-          icon={<Archive size={18} />}
+          icon={<Archive size={18} className="text-violet-500" />}
           label={t("backups")}
           onClick={() => st().openDialog("configBackups", [])}
         />
         <RibbonBtn
-          icon={<Palette size={18} className="text-accent" />}
-          label={fa ? "قالب و تم" : "Themes"}
-          onClick={() => setShowThemeModal(true)}
+          icon={<Palette size={18} className="text-pink-500" />}
+          label={fa ? "تم‌های رنگ" : "Themes"}
+          onClick={() => setPickerTab("themes")}
         />
         <RibbonBtn
-          icon={<Settings size={18} />}
+          icon={<LayoutTemplate size={18} className="text-sky-500" />}
+          label={fa ? "قالب‌ها" : "Layouts"}
+          onClick={() => setPickerTab("layouts")}
+        />
+        <RibbonBtn
+          icon={<Settings size={18} className="text-slate-500" />}
           label={t("settings")}
           onClick={() => st().openDialog("settings", true)}
         />
         <RibbonBtn
-          icon={<Languages size={18} />}
+          icon={<Languages size={18} className="text-blue-500" />}
           label={t("language")}
           onClick={() => st().updateSettings({ language: fa ? "en" : "fa" })}
         />
@@ -471,7 +489,7 @@ export function MobaShell({
         </main>
       </div>
 
-      {showThemeModal && <ThemeLayoutQuickModal onClose={() => setShowThemeModal(false)} />}
+      {pickerTab && <ThemeLayoutQuickModal initialTab={pickerTab} onClose={() => setPickerTab(null)} />}
     </div>
   );
 }
@@ -495,10 +513,10 @@ function RibbonBtn({
       onClick={onClick}
       className={`flex h-full min-w-[52px] shrink-0 flex-col items-center justify-center gap-0.5 rounded px-2 text-[10px] font-medium transition ${
         primary
-          ? "border border-accent/50 bg-accent/15 text-accent hover:bg-accent/25"
+          ? "border border-accent/50 bg-accent/15 font-semibold hover:bg-accent/25"
           : active
-            ? "border border-accent/60 bg-accent/15 text-accent"
-            : "border border-transparent text-slate-300 hover:border-navy-600 hover:bg-navy-800 hover:text-slate-100"
+            ? "border border-accent/60 bg-accent/15 font-semibold"
+            : "border border-transparent hover:border-navy-600 hover:bg-navy-800/40"
       }`}
     >
       {icon}

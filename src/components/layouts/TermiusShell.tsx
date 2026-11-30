@@ -37,7 +37,7 @@ import { SftpPanel } from "../SftpPanel";
 import { Sidebar } from "../sidebar/Sidebar";
 import { TabBar } from "../TabBar";
 import { TerminalGrid } from "../TerminalGrid";
-import { ThemeLayoutQuickModal } from "../ThemeLayoutPicker";
+import { ThemeLayoutButton, ThemeLayoutQuickModal } from "../ThemeLayoutPicker";
 
 type TermiusView = "terminal" | "hosts" | "sftp";
 
@@ -252,6 +252,7 @@ export function TermiusShell({
 
           <div className="flex items-center gap-1.5 shrink-0 mr-1">
             {tabs.length > 0 && effectiveView === "terminal" && <SplitControls compact />}
+            <ThemeLayoutButton />
             <button
               type="button"
               onClick={() => st().openDialog("sessionEditor", { session: null, folderId: selectedFolderId })}

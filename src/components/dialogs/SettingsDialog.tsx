@@ -9,7 +9,7 @@ import { generateTotpSecret, verifyTotp } from "../../lib/totp";
 import { APP_VERSION } from "../../lib/version";
 import { useApp } from "../../store/useApp";
 import { Field, Modal, Toggle } from "../Modal";
-import { LayoutWireframe } from "../ThemeLayoutPicker";
+import { LayoutWireframe, ThemePreviewMini } from "../ThemeLayoutPicker";
 
 export function SettingsDialog() {
   const settings = useApp((s) => s.settings);
@@ -305,17 +305,12 @@ export function SettingsDialog() {
                                 : "border-navy-700 bg-navy-850 hover:border-navy-600"
                             }`}
                           >
-                            <div className="flex items-center justify-between w-full gap-1">
+                            <ThemePreviewMini th={th} />
+                            <div className="mt-2 flex items-center justify-between w-full gap-1">
                               <span className="truncate text-xs font-semibold text-slate-200">
                                 {fa ? th.nameFa : th.name}
                               </span>
                               {active && <Check size={13} className="shrink-0 text-cyan-300" />}
-                            </div>
-                            <div className="mt-2 flex items-center gap-1.5">
-                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
-                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
-                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
-                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
                             </div>
                           </button>
                         );
@@ -343,17 +338,12 @@ export function SettingsDialog() {
                                 : "border-navy-700 bg-navy-850 hover:border-navy-600"
                             }`}
                           >
-                            <div className="flex items-center justify-between w-full gap-1">
+                            <ThemePreviewMini th={th} />
+                            <div className="mt-2 flex items-center justify-between w-full gap-1">
                               <span className="truncate text-xs font-semibold text-slate-200">
                                 {fa ? th.nameFa : th.name}
                               </span>
                               {active && <Check size={13} className="shrink-0 text-cyan-300" />}
-                            </div>
-                            <div className="mt-2 flex items-center gap-1.5">
-                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
-                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
-                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
-                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
                             </div>
                           </button>
                         );

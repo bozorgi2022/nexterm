@@ -33,7 +33,7 @@ import { DeviceIcon } from "../DeviceIcon";
 import { Sidebar } from "../sidebar/Sidebar";
 import { TabBar } from "../TabBar";
 import { TerminalGrid } from "../TerminalGrid";
-import { ThemeLayoutQuickModal } from "../ThemeLayoutPicker";
+import { ThemeLayoutButton, ThemeLayoutQuickModal } from "../ThemeLayoutPicker";
 
 export function NocDeckShell({
   sidebarW,
@@ -75,6 +75,15 @@ export function NocDeckShell({
 
   return (
     <div className="relative flex h-full flex-col bg-navy-950 text-slate-200 overflow-hidden" dir="ltr">
+      {/* Tactical HUD Coordinate Grid Background */}
+      <div
+        className="pointer-events-none fixed inset-0 opacity-40"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(var(--pt-accent), 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(var(--pt-accent), 0.06) 1px, transparent 1px)",
+          backgroundSize: "32px 32px",
+        }}
+      />
       {/* Top HUD Telemetry Ticker Header */}
       <header
         data-tauri-drag-region
@@ -154,15 +163,7 @@ export function NocDeckShell({
         {/* Right Split + Layout + Window Controls */}
         <div className="flex items-center gap-1.5 h-full shrink-0">
           <SplitControls compact />
-          <button
-            type="button"
-            onClick={() => setShowThemeModal(true)}
-            className="flex items-center gap-1 rounded-sm border border-accent/40 bg-accent/10 px-2 py-1 text-[10.5px] font-bold text-accent hover:bg-accent/20 transition"
-            title={t("layoutQuickBtn")}
-          >
-            <Palette size={12} />
-            <span className="hidden sm:inline">HUD</span>
-          </button>
+          <ThemeLayoutButton />
           <button
             type="button"
             onClick={() => st().updateSettings({ language: fa ? "en" : "fa" })}

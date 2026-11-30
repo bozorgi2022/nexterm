@@ -63,9 +63,13 @@ export function BentoArcShell({
   const recent = recentSessions(workspace);
 
   return (
-    <div className="relative flex h-full flex-col gap-2 bg-navy-950 p-2 overflow-hidden" dir="ltr">
+    <div
+      style={{ background: "var(--pt-canvas-gradient, rgb(var(--pt-navy-950)))" }}
+      className="relative flex h-full flex-col gap-2 p-2 overflow-hidden"
+      dir="ltr"
+    >
       {/* Ambient Radial Glass Backdrop */}
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(var(--pt-accent)/0.14),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(var(--pt-accent-soft)/0.10),transparent_55%)]" />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(var(--pt-accent)/0.16),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(var(--pt-accent-soft)/0.12),transparent_55%)]" />
 
       {/* Top Floating Island Header */}
       <header

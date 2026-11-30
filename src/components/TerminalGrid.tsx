@@ -171,7 +171,10 @@ function Pane({ tab, visible }: { tab: Tab; visible: boolean }) {
         </button>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1 bg-navy-950 flex flex-col">
+        <div
+          className="relative min-w-0 flex-1 flex flex-col"
+          style={{ backgroundColor: "var(--pt-term-bg, rgb(var(--pt-navy-950)))" }}
+        >
           {watermark && session && (
             <div className="pointer-events-none absolute inset-0 z-0 flex select-none flex-col items-center justify-center overflow-hidden text-center opacity-[0.06]">
               <div className="text-[clamp(28px,6vw,84px)] font-black tracking-tight text-slate-400">{session.name || session.host}</div>
