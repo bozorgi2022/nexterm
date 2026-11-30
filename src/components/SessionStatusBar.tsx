@@ -57,17 +57,17 @@ export function SessionStatusBar({ tab }: { tab: Tab }) {
 
   const ramColor =
     metrics.ramPercent >= 85
-      ? "text-rose-400"
+      ? "text-rose-400 bg-rose-500/10 border-rose-500/30"
       : metrics.ramPercent >= 65
-      ? "text-amber-400"
-      : "text-cyan-400";
+      ? "text-amber-400 bg-amber-500/10 border-amber-500/30"
+      : "text-cyan-400 bg-cyan-500/10 border-cyan-500/30";
 
   const diskColor =
     metrics.diskPercent >= 90
-      ? "text-rose-400"
+      ? "text-rose-400 bg-rose-500/10 border-rose-500/30"
       : metrics.diskPercent >= 75
-      ? "text-amber-400"
-      : "text-slate-300";
+      ? "text-amber-400 bg-amber-500/10 border-amber-500/30"
+      : "text-indigo-400 bg-indigo-500/10 border-indigo-500/30";
 
   return (
     <footer
@@ -114,26 +114,44 @@ export function SessionStatusBar({ tab }: { tab: Tab }) {
 
         {/* RAM Status */}
         <div
-          className="flex items-center gap-1.5 text-slate-300 hover:text-slate-100 transition-colors cursor-default"
+          className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded border text-[10.5px] font-medium transition-colors cursor-default ${ramColor}`}
           title={`${t("ramUsage")}: ${metrics.ramUsedGb} GB / ${metrics.ramTotalGb} GB (${metrics.ramPercent}%)`}
         >
-          <Layers size={12} className="text-cyan-400 shrink-0" />
-          <span className="text-slate-400">{t("ramUsage")}:</span>
-          <span className={`font-semibold ${ramColor}`}>{metrics.ramPercent}%</span>
-          <span className="text-[10px] text-slate-500 hidden sm:inline">
+          <Layers size={12} className="shrink-0" />
+          <span>{t("ramUsage")}</span>
+          <span className="font-bold">{metrics.ramPercent}%</span>
+          {/* Mini progress bar */}
+          <div className="h-1.5 w-6 rounded-full bg-slate-700/60 overflow-hidden inline-flex">
+            <div
+              className={`h-full transition-all duration-500 ${
+                metrics.ramPercent >= 85 ? "bg-rose-400" : metrics.ramPercent >= 65 ? "bg-amber-400" : "bg-cyan-400"
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, metrics.ramPercent))}%` }}
+            />
+          </div>
+          <span className="text-[9.5px] opacity-75 hidden sm:inline">
             ({metrics.ramUsedGb}/{metrics.ramTotalGb}G)
           </span>
         </div>
 
         {/* Hard Disk Status */}
         <div
-          className="flex items-center gap-1.5 text-slate-300 hover:text-slate-100 transition-colors cursor-default"
+          className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded border text-[10.5px] font-medium transition-colors cursor-default ${diskColor}`}
           title={`${t("diskUsage")}: ${metrics.diskUsedGb} GB / ${metrics.diskTotalGb} GB (${metrics.diskPercent}%)`}
         >
-          <HardDrive size={12} className="text-amber-400 shrink-0" />
-          <span className="text-slate-400">{t("diskUsage")}:</span>
-          <span className={`font-semibold ${diskColor}`}>{metrics.diskPercent}%</span>
-          <span className="text-[10px] text-slate-500 hidden md:inline">
+          <HardDrive size={12} className="shrink-0" />
+          <span>{t("diskUsage")}</span>
+          <span className="font-bold">{metrics.diskPercent}%</span>
+          {/* Mini progress bar */}
+          <div className="h-1.5 w-6 rounded-full bg-slate-700/60 overflow-hidden inline-flex">
+            <div
+              className={`h-full transition-all duration-500 ${
+                metrics.diskPercent >= 90 ? "bg-rose-400" : metrics.diskPercent >= 75 ? "bg-amber-400" : "bg-indigo-400"
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, metrics.diskPercent))}%` }}
+            />
+          </div>
+          <span className="text-[9.5px] opacity-75 hidden md:inline">
             ({metrics.diskUsedGb}/{metrics.diskTotalGb}G)
           </span>
         </div>
