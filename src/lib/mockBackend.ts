@@ -169,6 +169,7 @@ export function createMockBackend(): Backend {
     dangerGuard: "multiexec",
     backupIntervalHours: 0,
     backupKeep: 30,
+    uiLayout: "nexterm",
     theme: "navy",
     twoFactorEnabled: false,
     twoFactorSecret: null,

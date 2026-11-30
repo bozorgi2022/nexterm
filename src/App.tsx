@@ -26,6 +26,11 @@ import { ConfigBackupsDialog } from "./components/dialogs/ConfigBackupsDialog";
 import { SyntaxColorDialog } from "./components/dialogs/SyntaxColorDialog";
 import { GuardDialog } from "./components/dialogs/GuardDialog";
 import { PopoutWindow } from "./components/PopoutWindow";
+import { MobaShell } from "./components/layouts/MobaShell";
+import { TermiusShell } from "./components/layouts/TermiusShell";
+import { SecureCrtShell } from "./components/layouts/SecureCrtShell";
+import { BentoArcShell } from "./components/layouts/BentoArcShell";
+import { NocDeckShell } from "./components/layouts/NocDeckShell";
 
 export default function App() {
   const [popoutInfo, setPopoutInfo] = useState<{ isPopout: boolean; sessionId: string }>(() => {
@@ -72,14 +77,52 @@ export default function App() {
   const settings = useApp((s) => s.settings);
   const probeSecs = useApp((s) => s.settings.probeIntervalSecs);
   const theme = useApp((s) => s.settings.theme);
+  const uiLayout = useApp((s) => s.settings.uiLayout ?? "nexterm");
   const [sidebarW, setSidebarW] = useState(() => Number(localStorageGet("pt.sidebarW")) || 340);
   const dragging = useRef(false);
   const st = useApp.getState;
 
-  // Sync theme
+  // Sync theme and UI layout attribute
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    applyTheme(theme, uiLayout);
+  }, [theme, uiLayout]);
+
+  // Global hotkeys active across all 6 UI layouts
+  useEffect(() => {
+    let lastTabSwitch = 0;
+    let lastTabClose = 0;
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "F11") {
+        e.preventDefault();
+        void api.isFullscreen().then((fs) => api.setFullscreen(!fs));
+      }
+      if (e.ctrlKey && e.shiftKey && e.code === "KeyM") {
+        e.preventDefault();
+        st().setMultiExec(!st().multiExec);
+      }
+      if (e.ctrlKey && (e.code === "Tab" || e.key === "Tab")) {
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastTabSwitch < 120) return;
+        lastTabSwitch = now;
+        if (e.shiftKey) st().prevTab();
+        else st().nextTab();
+      }
+      if ((e.ctrlKey || e.metaKey) && (e.code === "KeyW" || e.key === "w" || e.key === "W") && !e.shiftKey && !e.altKey) {
+        const hasOpenDialog = Object.values(st().dialogs).some(Boolean) || st().prompts.length > 0;
+        if (!hasOpenDialog) {
+          e.preventDefault();
+          const now = Date.now();
+          if (now - lastTabClose < 150) return;
+          lastTabClose = now;
+          const activeTabId = st().activeTabId;
+          if (activeTabId) st().closeTab(activeTabId);
+        }
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
 
   // Sync typography
   useEffect(() => {
@@ -173,34 +216,57 @@ export default function App() {
     return <div className="flex h-full items-center justify-center text-slate-500">Starting NexTerm…</div>;
   }
 
-  return (
-    <div className="flex h-full flex-col">
-      <Toolbar />
-      <TabBar />
-      <div className="flex min-h-0 flex-1">
-        <div style={{ width: sidebarW }} className="shrink-0 border-r border-navy-700">
-          <Sidebar />
-        </div>
-        <div
-          className="w-1 shrink-0 cursor-col-resize bg-transparent transition hover:bg-cyan-500/40"
-          onMouseDown={() => {
-            dragging.current = true;
-            document.body.style.cursor = "col-resize";
-          }}
-        />
-        <main className="flex min-w-0 flex-1 flex-col">
-          {tabs.length ? (
-            <>
-              <CommandBar />
-              <div className="min-h-0 flex-1">
-                <TerminalGrid />
+  const startResize = () => {
+    dragging.current = true;
+    document.body.style.cursor = "col-resize";
+  };
+
+  const renderShell = () => {
+    switch (uiLayout) {
+      case "mobaxterm":
+        return <MobaShell sidebarW={sidebarW} startResize={startResize} />;
+      case "termius":
+        return <TermiusShell sidebarW={sidebarW} startResize={startResize} />;
+      case "securecrt":
+        return <SecureCrtShell initialSidebarW={sidebarW} />;
+      case "bento-arc":
+        return <BentoArcShell sidebarW={sidebarW} startResize={startResize} />;
+      case "noc-deck":
+        return <NocDeckShell sidebarW={sidebarW} startResize={startResize} />;
+      default:
+        return (
+          <div className="flex h-full flex-col">
+            <Toolbar />
+            <TabBar />
+            <div className="flex min-h-0 flex-1">
+              <div style={{ width: sidebarW }} className="shrink-0 border-r border-navy-700">
+                <Sidebar />
               </div>
-            </>
-          ) : (
-            <HomeScreen />
-          )}
-        </main>
-      </div>
+              <div
+                className="w-1 shrink-0 cursor-col-resize bg-transparent transition hover:bg-cyan-500/40"
+                onMouseDown={startResize}
+              />
+              <main className="flex min-w-0 flex-1 flex-col">
+                {tabs.length ? (
+                  <>
+                    <CommandBar />
+                    <div className="min-h-0 flex-1">
+                      <TerminalGrid />
+                    </div>
+                  </>
+                ) : (
+                  <HomeScreen />
+                )}
+              </main>
+            </div>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div className="h-full w-full overflow-hidden">
+      {renderShell()}
 
       {dialogs.sessionEditor && <SessionEditor {...dialogs.sessionEditor} />}
       {dialogs.batchSessionEditor && <BatchSessionEditor {...dialogs.batchSessionEditor} />}

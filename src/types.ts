@@ -145,6 +145,14 @@ export interface SyntaxColors {
   keywords: string;
 }
 
+export type UiLayoutId =
+  | "nexterm"
+  | "mobaxterm"
+  | "termius"
+  | "securecrt"
+  | "bento-arc"
+  | "noc-deck";
+
 export interface Settings {
   autoLockMinutes: number;
   keychainEnabled: boolean;
@@ -160,6 +168,7 @@ export interface Settings {
   backupIntervalHours: number;
   backupKeep: number;
   language: "fa" | "en";
+  uiLayout?: UiLayoutId;
   theme?: string;
   twoFactorEnabled?: boolean;
   twoFactorSecret?: string | null;

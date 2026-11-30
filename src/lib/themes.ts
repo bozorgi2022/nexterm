@@ -1,22 +1,7 @@
-export type ThemeId =
-  | "navy"
-  | "obsidian"
-  | "dracula"
-  | "cyberpunk"
-  | "amber"
-  | "glass-nebula"
-  | "glass-aurora"
-  | "light-slate"
-  | "light-paper"
-  | "nordic"
-  | "glass-frost"
-  | "glass-opal"
-  | "matrix-oled"
-  | "tokyo-night"
-  | "synthwave-84"
-  | "solar-flare"
-  | "monokai-pro"
-  | "aurora-glacier";
+import type { UiLayoutId } from "../types";
+import { LAYOUT_THEMES } from "./layoutThemes";
+
+export type ThemeId = string;
 
 export interface TerminalThemeConfig {
   background: string;
@@ -44,6 +29,7 @@ export interface TerminalThemeConfig {
 
 export interface ThemeDef {
   id: ThemeId;
+  layout?: UiLayoutId;
   name: string;
   nameFa: string;
   mode: "dark" | "light";
@@ -83,7 +69,7 @@ export interface ThemeDef {
   terminal: TerminalThemeConfig;
 }
 
-export const THEMES: ThemeDef[] = [
+const NEXTERM_BASE_THEMES: ThemeDef[] = [
   // 1. Navy (Default Dark)
   {
     id: "navy",
@@ -1217,15 +1203,27 @@ export const THEMES: ThemeDef[] = [
   },
 ];
 
+export const THEMES: ThemeDef[] = [
+  ...NEXTERM_BASE_THEMES.map((t) => ({ ...t, layout: "nexterm" as UiLayoutId })),
+  ...LAYOUT_THEMES,
+];
+
+export function getThemesForLayout(layoutId?: UiLayoutId): ThemeDef[] {
+  const id = layoutId ?? "nexterm";
+  return THEMES.filter((t) => t.layout === id);
+}
+
 export function getTheme(id?: string): ThemeDef {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 
-export function applyTheme(id?: string): void {
+export function applyTheme(id?: string, layoutId?: UiLayoutId): void {
   const t = getTheme(id);
   const root = document.documentElement;
+  const activeLayout = layoutId ?? t.layout ?? "nexterm";
 
   root.setAttribute("data-theme", t.id);
+  root.setAttribute("data-layout", activeLayout);
   root.setAttribute("data-theme-mode", t.mode);
   root.setAttribute("data-theme-glass", t.glass ? "true" : "false");
   root.style.colorScheme = t.mode;

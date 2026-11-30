@@ -304,6 +304,31 @@ const en = {
   fontPreview: "Live Preview",
   persianPreviewText: "پیش‌نمایش فونت: اتصال امن به سرور لینوکس و تجهیزات سیسکو و میکروتیک",
   englishPreviewText: "English Preview: Core-Switch# show interface status connected 10Gbps",
+
+  // Layout Templates & Theme System
+  uiLayoutTitle: "UI Layout Template (Structure & Menus)",
+  uiLayoutDesc: "Choose the complete workspace layout, menu placement and UX style. Each layout includes 10+ custom color themes.",
+  layoutQuickBtn: "Layout & Theme",
+  themesForLayout: "Color Themes for Active Layout",
+  showAllThemes: "Show all layouts' themes",
+  showLayoutThemesOnly: "Active layout themes",
+  hostsTitle: "Hosts & Groups",
+  snippetsTitle: "Snippets",
+  sftpBrowserTab: "SFTP",
+  macrosTab: "Macros",
+  sessionsTab: "Sessions",
+  noActiveSftpSession: "Open an SSH session with SFTP enabled to browse remote files right here.",
+  menuSession: "Session",
+  menuView: "View",
+  menuTools: "Tools",
+  menuMacros: "Macros",
+  menuThemes: "Themes",
+  menuHelp: "Help",
+  toggleDrawer: "Toggle Devices Drawer",
+  activeTabsVertical: "Active Sessions",
+  quickJumpPh: "Quick search hosts & connect…",
+  startRemoteSession: "Start Remote Session",
+  allGroups: "All Groups",
 };
 
 export type Key = keyof typeof en;
@@ -610,6 +635,31 @@ const fa: Record<Key, string> = {
   fontPreview: "پیش‌نمایش زنده",
   persianPreviewText: "پیش‌نمایش فونت: اتصال امن به سرور لینوکس و تجهیزات سیسکو و میکروتیک",
   englishPreviewText: "English Preview: Core-Switch# show interface status connected 10Gbps",
+
+  // Layout Templates & Theme System
+  uiLayoutTitle: "قالب کلی برنامه (چیدمان، منوها و ساختار)",
+  uiLayoutDesc: "ساختار کلی محیط کار، جایگاه منوها، سایدبار و سبک طراحی را انتخاب کنید. هر قالب ۱۰+ تم رنگی اختصاصی دارد.",
+  layoutQuickBtn: "قالب و تم",
+  themesForLayout: "تم‌های رنگی اختصاصی این قالب",
+  showAllThemes: "نمایش تم‌های همه قالب‌ها",
+  showLayoutThemesOnly: "فقط تم‌های قالب فعال",
+  hostsTitle: "هاست‌ها و گروه‌ها",
+  snippetsTitle: "اسنیپت‌ها / دستورات",
+  sftpBrowserTab: "فایل‌های SFTP",
+  macrosTab: "ماکروها",
+  sessionsTab: "نشست‌ها",
+  noActiveSftpSession: "یک نشست SSH با قابلیت SFTP باز کنید تا مدیریت فایل‌ها مستقیماً اینجا نمایش داده شود.",
+  menuSession: "نشست",
+  menuView: "نمایش",
+  menuTools: "ابزارها",
+  menuMacros: "ماکروها",
+  menuThemes: "قالب و تم",
+  menuHelp: "راهنما",
+  toggleDrawer: "باز/بستن کشوی دستگاه‌ها",
+  activeTabsVertical: "نشست‌های باز",
+  quickJumpPh: "جستجوی سریع و اتصال فوری…",
+  startRemoteSession: "شروع نشست راه دور",
+  allGroups: "همه گروه‌ها",
 };
 
 const DICTS: Record<Lang, Record<Key, string>> = { en, fa };

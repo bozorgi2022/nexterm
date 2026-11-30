@@ -23,7 +23,7 @@ function fmtSize(n: number): string {
   return `${v.toFixed(v < 10 ? 1 : 0)} ${u[i]}`;
 }
 
-export function SftpPanel({ tab }: { tab: Tab }) {
+export function SftpPanel({ tab, embedded = false }: { tab: Tab; embedded?: boolean }) {
   const [path, setPath] = useState("");
   const [entries, setEntries] = useState<SftpEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,9 +109,18 @@ export function SftpPanel({ tab }: { tab: Tab }) {
     });
 
   return (
-    <div className="flex w-[340px] shrink-0 flex-col border-l border-navy-700 bg-navy-900 text-[12px]" dir="ltr">
+    <div
+      className={
+        embedded
+          ? "flex min-h-0 flex-1 w-full flex-col bg-navy-900 text-[12px]"
+          : "flex w-[340px] shrink-0 flex-col border-l border-navy-700 bg-navy-900 text-[12px]"
+      }
+      dir="ltr"
+    >
       <div className="flex items-center gap-1 border-b border-navy-700 px-2 py-1.5">
-        <span className="flex-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">SFTP</span>
+        <span className="flex-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 truncate">
+          SFTP · {tab.title}
+        </span>
         <button className="icon-btn h-6 w-6" title="Parent folder" onClick={() => load(parent)}>
           <ArrowUp size={13} />
         </button>
@@ -124,9 +133,11 @@ export function SftpPanel({ tab }: { tab: Tab }) {
         <button className="icon-btn h-6 w-6" title="Upload file here" onClick={upload}>
           <Upload size={13} />
         </button>
-        <button className="icon-btn h-6 w-6" title="Close" onClick={() => st().updateTab(tab.id, { sftpOpen: false })}>
-          <X size={13} />
-        </button>
+        {!embedded && (
+          <button className="icon-btn h-6 w-6" title="Close" onClick={() => st().updateTab(tab.id, { sftpOpen: false })}>
+            <X size={13} />
+          </button>
+        )}
       </div>
       <input
         className="input m-2 w-auto font-mono text-[12px]"

@@ -6,7 +6,8 @@ import type { Category, StatusFilter } from "../lib/search";
 import type { SelectionState } from "../lib/selection";
 import { termRegistry } from "../lib/termRegistry";
 import { telemetry } from "../lib/telemetry";
-import { applyTheme } from "../lib/themes";
+import { getLayoutDef } from "../lib/layouts";
+import { applyTheme, getTheme } from "../lib/themes";
 import { applyTypography } from "../lib/fonts";
 import type {
   CredentialMeta,
@@ -87,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backupIntervalHours: 0,
   backupKeep: 30,
   language: "fa",
+  uiLayout: "nexterm",
   theme: "navy",
   twoFactorEnabled: false,
   twoFactorSecret: null,
@@ -222,6 +224,7 @@ export const useApp = create<AppStore>((set, get) => ({
   async refreshVault() {
     const [vault, settings] = await Promise.all([api.vaultStatus(), api.settingsGet()]);
     set({ vault, settings });
+    applyTheme(settings.theme, settings.uiLayout);
     if (vault.unlocked) await get().loadAll();
   },
 
@@ -253,17 +256,23 @@ export const useApp = create<AppStore>((set, get) => ({
   async updateSettings(patch) {
     const prev = get().settings;
     const next = { ...prev, ...patch };
+    if (patch.uiLayout && !patch.theme) {
+      const curTheme = getTheme(prev.theme);
+      if (curTheme.layout !== patch.uiLayout) {
+        next.theme = getLayoutDef(patch.uiLayout).defaultThemeId;
+      }
+    }
     // Optimistically update React state and CSS variables immediately
     set({ settings: next });
-    if (patch.theme) {
-      applyTheme(patch.theme);
+    if (patch.theme || patch.uiLayout) {
+      applyTheme(next.theme, next.uiLayout);
     }
     applyTypography(next);
     try {
       await api.settingsSet(next);
     } catch (e) {
       set({ settings: prev });
-      if (prev.theme) applyTheme(prev.theme);
+      applyTheme(prev.theme, prev.uiLayout);
       get().toast("error", errorMessage(e));
     }
   },

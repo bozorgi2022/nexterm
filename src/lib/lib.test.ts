@@ -5,6 +5,8 @@ import { expandMacro, macrosFor, mergeMissingDefaultMacros } from "./macros";
 import { matchesCategory, matchesQuery, matchesStatus, sessionLabel } from "./search";
 import { clickSelect, toggleGroup } from "./selection";
 import { missingKeys, translate } from "./i18n";
+import { UI_LAYOUTS } from "./layouts";
+import { getTheme, getThemesForLayout, THEMES } from "./themes";
 import { buildTree, deleteFolder, effectiveCredential, folderPath, moveFolder, moveSessions, recentSessions, shiftFolder, visibleSessionIds } from "./tree";
 
 const S = (p: Partial<Session> & { id: string; host: string }): Session => ({
@@ -176,5 +178,21 @@ describe("macros", () => {
     expect(merged.some((m) => m.osProfile === "linux" && m.name === "failed auth")).toBe(true);
     expect(merged.some((m) => m.osProfile === "linux" && m.name === "active conns")).toBe(true);
     expect(merged.some((m) => m.osProfile === "linux" && m.name === "firewall")).toBe(true);
+  });
+});
+
+describe("layouts and themes", () => {
+  it("provides 6 distinct UI layouts and at least 10 unique themes per layout", () => {
+    expect(UI_LAYOUTS.length).toBe(6);
+    const ids = new Set(THEMES.map((t) => t.id));
+    expect(ids.size).toBe(THEMES.length);
+
+    for (const layout of UI_LAYOUTS) {
+      const themes = getThemesForLayout(layout.id);
+      expect(themes.length).toBeGreaterThanOrEqual(10);
+      const def = getTheme(layout.defaultThemeId);
+      expect(def.id).toBe(layout.defaultThemeId);
+      expect(def.layout).toBe(layout.id);
+    }
   });
 });

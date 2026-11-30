@@ -1,18 +1,21 @@
-import { Check, Copy, FolderOpen, KeyRound, Palette, Settings, ShieldCheck, Type } from "lucide-react";
+import { Check, Copy, FolderOpen, KeyRound, LayoutTemplate, Palette, Settings, ShieldCheck, Type } from "lucide-react";
 import { useState } from "react";
 import { api, errorMessage } from "../../lib/ipc";
 import { useT } from "../../lib/i18n";
-import { THEMES } from "../../lib/themes";
+import { UI_LAYOUTS, getLayoutDef } from "../../lib/layouts";
+import { THEMES, getThemesForLayout } from "../../lib/themes";
 import { ENGLISH_FONTS, PERSIAN_FONTS, TERMINAL_FONTS } from "../../lib/fonts";
 import { generateTotpSecret, verifyTotp } from "../../lib/totp";
 import { APP_VERSION } from "../../lib/version";
 import { useApp } from "../../store/useApp";
 import { Field, Modal, Toggle } from "../Modal";
+import { LayoutWireframe } from "../ThemeLayoutPicker";
 
 export function SettingsDialog() {
   const settings = useApp((s) => s.settings);
   const t = useT();
   const st = useApp.getState;
+  const [showAllThemes, setShowAllThemes] = useState(false);
 
   // Master password change state
   const [oldPw, setOldPw] = useState("");
@@ -216,86 +219,152 @@ export function SettingsDialog() {
           </div>
         </section>
 
-        {/* Theme & Appearance */}
-        <section>
-          <div className="mb-2 flex items-center justify-between">
+        {/* UI Layout Templates (6 Architectural Designs) */}
+        <section className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-slate-400">
-              <Palette size={14} className="text-cyan-300" />
-              {t("themeLabel")}
+              <LayoutTemplate size={14} className="text-cyan-300" />
+              {t("uiLayoutTitle")}
             </h3>
-            <span className="text-[11px] text-slate-500">{t("themeDesc")}</span>
+            <span className="text-[11px] text-slate-500">{t("uiLayoutDesc")}</span>
           </div>
 
-          <div className="space-y-3">
-            <div>
-              <div className="mb-1.5 text-[11px] font-medium text-slate-400">{t("darkThemes")}</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {THEMES.filter((th) => th.mode === "dark").map((th) => {
-                  const active = (settings.theme || "navy") === th.id;
-                  return (
-                    <button
-                      key={th.id}
-                      type="button"
-                      onClick={() => st().updateSettings({ theme: th.id })}
-                      className={`group relative flex flex-col rounded-lg border p-2 text-left transition ${
-                        active
-                          ? "border-cyan-400/80 bg-cyan-500/10 ring-1 ring-cyan-400/40"
-                          : "border-navy-700 bg-navy-850 hover:border-navy-600"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-200">
-                          {settings.language === "fa" ? th.nameFa : th.name}
-                        </span>
-                        {active && <Check size={13} className="text-cyan-300" />}
-                      </div>
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
-                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
-                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
-                        <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 text-[11px] font-medium text-slate-400">{t("lightThemes")}</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {THEMES.filter((th) => th.mode === "light").map((th) => {
-                  const active = (settings.theme || "navy") === th.id;
-                  return (
-                    <button
-                      key={th.id}
-                      type="button"
-                      onClick={() => st().updateSettings({ theme: th.id })}
-                      className={`group relative flex flex-col rounded-lg border p-2 text-left transition ${
-                        active
-                          ? "border-cyan-400/80 bg-cyan-500/10 ring-1 ring-cyan-400/40"
-                          : "border-navy-700 bg-navy-850 hover:border-navy-600"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-200">
-                          {settings.language === "fa" ? th.nameFa : th.name}
-                        </span>
-                        {active && <Check size={13} className="text-cyan-300" />}
-                      </div>
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
-                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
-                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
-                        <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+            {UI_LAYOUTS.map((lay) => {
+              const activeLayoutId = settings.uiLayout ?? "nexterm";
+              const isActive = activeLayoutId === lay.id;
+              const fa = settings.language === "fa";
+              return (
+                <button
+                  key={lay.id}
+                  type="button"
+                  onClick={() => void st().updateSettings({ uiLayout: lay.id })}
+                  className={`flex flex-col rounded-lg border p-2.5 transition ${fa ? "text-right" : "text-left"} ${
+                    isActive
+                      ? "border-accent bg-accent/10 ring-1 ring-accent/40 shadow-glow"
+                      : "border-navy-700 bg-navy-850 hover:border-navy-500"
+                  }`}
+                >
+                  <LayoutWireframe id={lay.id} active={isActive} />
+                  <div className="mt-2 flex items-center justify-between gap-1 w-full">
+                    <span className="text-xs font-bold text-slate-100">
+                      {fa ? lay.nameFa : lay.name}
+                    </span>
+                    {isActive && <Check size={13} className="shrink-0 text-accent" />}
+                  </div>
+                  <p className="mt-1 text-[10.5px] leading-snug text-slate-400 line-clamp-2">
+                    {fa ? lay.descFa : lay.desc}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         </section>
+
+        {/* Theme & Appearance (10+ Themes per Layout) */}
+        {(() => {
+          const activeLayoutId = settings.uiLayout ?? "nexterm";
+          const curLayout = getLayoutDef(activeLayoutId);
+          const fa = settings.language === "fa";
+          const list = showAllThemes ? THEMES : getThemesForLayout(activeLayoutId);
+          const darkThemes = list.filter((th) => th.mode === "dark");
+          const lightThemes = list.filter((th) => th.mode === "light");
+          return (
+            <section>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-slate-400">
+                  <Palette size={14} className="text-cyan-300" />
+                  {t("themeLabel")} · <span className="text-accent">{fa ? curLayout.badgeFa : curLayout.badge}</span> ({list.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAllThemes(!showAllThemes)}
+                  className="btn text-[11px] py-1"
+                >
+                  {showAllThemes ? t("showLayoutThemesOnly") : `${t("showAllThemes")} (${THEMES.length})`}
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {darkThemes.length > 0 && (
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-medium text-slate-400">
+                      {t("darkThemes")} ({darkThemes.length})
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {darkThemes.map((th) => {
+                        const active = (settings.theme || "navy") === th.id;
+                        return (
+                          <button
+                            key={th.id}
+                            type="button"
+                            onClick={() => st().updateSettings({ theme: th.id })}
+                            className={`group relative flex flex-col rounded-lg border p-2 text-left transition ${
+                              active
+                                ? "border-cyan-400/80 bg-cyan-500/10 ring-1 ring-cyan-400/40"
+                                : "border-navy-700 bg-navy-850 hover:border-navy-600"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between w-full gap-1">
+                              <span className="truncate text-xs font-semibold text-slate-200">
+                                {fa ? th.nameFa : th.name}
+                              </span>
+                              {active && <Check size={13} className="shrink-0 text-cyan-300" />}
+                            </div>
+                            <div className="mt-2 flex items-center gap-1.5">
+                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
+                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
+                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
+                              <span className="h-4 w-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {lightThemes.length > 0 && (
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-medium text-slate-400">
+                      {t("lightThemes")} ({lightThemes.length})
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {lightThemes.map((th) => {
+                        const active = (settings.theme || "navy") === th.id;
+                        return (
+                          <button
+                            key={th.id}
+                            type="button"
+                            onClick={() => st().updateSettings({ theme: th.id })}
+                            className={`group relative flex flex-col rounded-lg border p-2 text-left transition ${
+                              active
+                                ? "border-cyan-400/80 bg-cyan-500/10 ring-1 ring-cyan-400/40"
+                                : "border-navy-700 bg-navy-850 hover:border-navy-600"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between w-full gap-1">
+                              <span className="truncate text-xs font-semibold text-slate-200">
+                                {fa ? th.nameFa : th.name}
+                              </span>
+                              {active && <Check size={13} className="shrink-0 text-cyan-300" />}
+                            </div>
+                            <div className="mt-2 flex items-center gap-1.5">
+                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.bg }} title="Background" />
+                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.surface }} title="Surface" />
+                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.accent }} title="Accent" />
+                              <span className="h-4 w-4 rounded-full border border-black/20 shadow-sm" style={{ backgroundColor: th.preview.text }} title="Text" />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* Typography & Fonts Section */}
         <section className="rounded-lg border border-navy-700 bg-navy-950/40 p-3.5 space-y-4">

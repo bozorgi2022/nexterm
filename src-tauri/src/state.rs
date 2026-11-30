@@ -48,7 +48,9 @@ pub struct Settings {
     pub backup_keep: u32,
     /// UI language: "fa" | "en".
     pub language: String,
-    /// Active UI theme: "navy" | "obsidian" | "cyberpunk" | "dracula" | "amber" | "light-slate" | "light-paper" | "nordic".
+    /// Active UI architecture/layout template: "nexterm" | "mobaxterm" | "termius" | "securecrt" | "bento-arc" | "noc-deck".
+    pub ui_layout: String,
+    /// Active UI theme.
     pub theme: String,
     pub two_factor_enabled: bool,
     pub two_factor_secret: Option<String>,
@@ -76,6 +78,7 @@ impl Default for Settings {
             backup_interval_hours: 0,
             backup_keep: 30,
             language: "fa".into(),
+            ui_layout: "nexterm".into(),
             theme: "navy".into(),
             two_factor_enabled: false,
             two_factor_secret: None,
