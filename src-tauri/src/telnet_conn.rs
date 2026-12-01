@@ -1,6 +1,6 @@
 //! Telnet transport: TCP + the core protocol state machine + in-shell auto-login/enable.
 
-use crate::connection::{arm_autoenable, ConnCmd, Connection};
+use crate::connection::{arm_autoenable, arm_inband_probe, ConnCmd, Connection};
 use crate::state::AppState;
 use pulseterm_core::autologin::AutoLogin;
 use pulseterm_core::model::Session;
@@ -54,6 +54,7 @@ pub fn arm_login(app: &AppHandle, conn: &Connection, s: &Session) {
         conn.set_secrets(c.secrets());
         arm_autoenable(conn, s, Some(&c));
     }
+    arm_inband_probe(conn, s);
 }
 
 pub async fn run(app: AppHandle, conn: Arc<Connection>, s: Session, cols: u16, rows: u16, mut rx: mpsc::UnboundedReceiver<ConnCmd>) {
@@ -82,7 +83,10 @@ pub async fn run(app: AppHandle, conn: Arc<Connection>, s: Session, cols: u16, r
                     }
                 }
                 cmd = rx.recv() => match cmd {
-                    Some(ConnCmd::Data(d)) => wr.write_all(&encode_input(&d)).await?,
+                    Some(ConnCmd::Data(d)) => {
+                        conn.cancel_inband_probe();
+                        wr.write_all(&encode_input(&d)).await?;
+                    }
                     Some(ConnCmd::Resize(c, r)) => {
                         if let Some(b) = parser.resize(c, r) {
                             wr.write_all(&b).await?;

@@ -356,6 +356,7 @@ async fn authenticate(app: &AppHandle, conn: &Connection, h: &mut Handle<ClientH
     }
     conn.set_secrets(secrets);
     crate::connection::arm_autoenable(conn, s, cred.as_ref());
+    crate::connection::arm_inband_probe(conn, s);
     if ok {
         Ok(())
     } else {
@@ -465,7 +466,10 @@ pub async fn run(app: AppHandle, conn: Arc<Connection>, session: Session, ws: Wo
                     }
                 },
                 cmd = rx.recv() => match cmd {
-                    Some(ConnCmd::Data(bytes)) => ch.data(&bytes[..]).await?,
+                    Some(ConnCmd::Data(bytes)) => {
+                        conn.cancel_inband_probe();
+                        ch.data(&bytes[..]).await?;
+                    }
                     Some(ConnCmd::Resize(c, r)) => ch.window_change(c as u32, r as u32, 0, 0).await?,
                     Some(ConnCmd::Close) | None => {
                         let _ = ch.close().await;
@@ -529,11 +533,13 @@ async fn probe_remote_telemetry(link: Arc<SshLink>, conn: Arc<Connection>, sessi
 
     let primary_cmd = match session.os_profile {
         OsProfile::Mikrotik => MIKROTIK_PROBE,
-        OsProfile::CiscoIos | OsProfile::CiscoNxos | OsProfile::KtNos => CISCO_PROBE,
+        // Cisco & KT-NOS switches are probed via Connection's silent in-band PTY probe
+        // because classic IOS rejects secondary SSH exec channels.
+        OsProfile::CiscoIos | OsProfile::CiscoNxos | OsProfile::KtNos => return,
         OsProfile::Linux => LINUX_PROBE,
         OsProfile::Generic => match session.device_type {
             DeviceType::Mikrotik => MIKROTIK_PROBE,
-            DeviceType::Core | DeviceType::Distribution | DeviceType::Access | DeviceType::Industrial => CISCO_PROBE,
+            DeviceType::Core | DeviceType::Distribution | DeviceType::Access | DeviceType::Industrial => return,
             _ => LINUX_PROBE,
         },
     };

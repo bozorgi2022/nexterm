@@ -3,7 +3,8 @@
 use crate::ssh::SshLink;
 use pulseterm_core::autoenable::AutoEnable;
 use pulseterm_core::autologin::AutoLogin;
-use pulseterm_core::model::{Credential, Session};
+use pulseterm_core::model::{Credential, DeviceType, OsProfile, Session};
+use pulseterm_core::prompt;
 use pulseterm_core::redact::{strip_ansi, Redactor};
 use pulseterm_core::transcript::TranscriptWriter;
 use pulseterm_core::utf8::Utf8Stream;
@@ -11,6 +12,7 @@ use serde::Serialize;
 use std::fs::File;
 use std::io::BufWriter;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tokio::sync::mpsc;
 
@@ -46,11 +48,24 @@ pub struct Connection {
     pub output: Mutex<OutputState>,
 }
 
+pub enum ProbeStage {
+    Armed,
+    Collecting { started_at: Instant, buf: String },
+    Done,
+}
+
+pub struct InbandProbe {
+    pub command: String,
+    pub stage: ProbeStage,
+}
+
 pub struct OutputState {
     pub decoder: Utf8Stream,
     pub transcript: Option<TranscriptWriter<BufWriter<File>>>,
     pub autologin: Option<AutoLogin>,
     pub autoenable: Option<AutoEnable>,
+    pub probe: Option<InbandProbe>,
+    pub plain_tail: String,
     pub secrets: Vec<String>,
     pub history: String,
 }
@@ -70,6 +85,8 @@ impl Connection {
                 transcript: None,
                 autologin: None,
                 autoenable: None,
+                probe: None,
+                plain_tail: String::new(),
                 secrets: vec![],
                 history: String::new(),
             }),
@@ -91,7 +108,42 @@ impl Connection {
 
     /// Headless capture performs `enable` itself (and reports failures).
     pub fn disarm_autoenable(&self) {
-        self.output.lock().unwrap().autoenable = None;
+        let mut out = self.output.lock().unwrap();
+        out.autoenable = None;
+        out.probe = None;
+    }
+
+    pub fn set_inband_probe(&self, command: impl Into<String>) {
+        self.output.lock().unwrap().probe = Some(InbandProbe {
+            command: command.into(),
+            stage: ProbeStage::Armed,
+        });
+    }
+
+    /// Cancel any pending/active silent probe as soon as the user types a key,
+    /// flushing any partial telemetry already received.
+    pub fn cancel_inband_probe(&self) {
+        let flushed = {
+            let mut out = self.output.lock().unwrap();
+            match out.probe.as_mut() {
+                Some(p) => match &mut p.stage {
+                    ProbeStage::Armed => {
+                        p.stage = ProbeStage::Done;
+                        None
+                    }
+                    ProbeStage::Collecting { buf, .. } => {
+                        let data = std::mem::take(buf);
+                        p.stage = ProbeStage::Done;
+                        if data.is_empty() { None } else { Some(data) }
+                    }
+                    ProbeStage::Done => None,
+                },
+                None => None,
+            }
+        };
+        if let Some(data) = flushed {
+            self.telemetry(data);
+        }
     }
 
     pub fn status(&self, state: &str, message: impl Into<String>) {
@@ -161,16 +213,81 @@ impl Connection {
     }
 
     /// Like [`process`] and forwards the text to the terminal UI.
+    /// When an in-band switch version probe is active, suppresses the probe's
+    /// echo/output from xterm and routes it directly to [`TermEvent::Telemetry`].
     pub fn on_output(&self, bytes: &[u8]) -> Option<String> {
-        let (text, reply) = self.process(bytes);
-        if !text.is_empty() {
+        let (text, mut reply) = self.process(bytes);
+        if text.is_empty() {
+            return reply;
+        }
+        let plain = strip_ansi(&text);
+        let mut suppressed = false;
+        let mut telemetry_payload: Option<String> = None;
+
+        {
             let mut out = self.output.lock().unwrap();
-            out.history.push_str(&text);
-            if out.history.len() > 100_000 {
-                let drop_len = out.history.len() - 80_000;
-                out.history.drain(..drop_len);
+            out.plain_tail.push_str(&plain);
+            if out.plain_tail.len() > 256 {
+                let mut idx = out.plain_tail.len() - 256;
+                while !out.plain_tail.is_char_boundary(idx) {
+                    idx += 1;
+                }
+                out.plain_tail.drain(..idx);
             }
-            drop(out);
+
+            let login_busy = out.autologin.as_ref().is_some_and(|a| a.is_active());
+            let enable_busy = out.autoenable.as_ref().is_some_and(|e| e.is_active());
+            let tail_prompt = prompt::is_prompt(prompt::last_line(&out.plain_tail));
+
+            if let Some(p) = out.probe.as_mut() {
+                match &mut p.stage {
+                    ProbeStage::Collecting { started_at, buf } => {
+                        suppressed = true;
+                        buf.push_str(&plain);
+                        if prompt::is_pager(buf) {
+                            telemetry_payload = Some(std::mem::take(buf));
+                            p.stage = ProbeStage::Done;
+                            reply = Some("q".to_string());
+                        } else if (buf.contains('\n') && prompt::is_prompt(prompt::last_line(buf)))
+                            || started_at.elapsed() > Duration::from_secs(3)
+                            || buf.len() > 8192
+                        {
+                            telemetry_payload = Some(std::mem::take(buf));
+                            p.stage = ProbeStage::Done;
+                        }
+                    }
+                    ProbeStage::Armed => {
+                        if reply.is_none() && !login_busy && !enable_busy && tail_prompt {
+                            let cmd = p.command.clone();
+                            p.stage = ProbeStage::Collecting {
+                                started_at: Instant::now(),
+                                buf: String::new(),
+                            };
+                            reply = Some(cmd);
+                        }
+                    }
+                    ProbeStage::Done => {}
+                }
+            }
+
+            if !suppressed {
+                out.history.push_str(&text);
+                if out.history.len() > 100_000 {
+                    let mut drop_len = out.history.len() - 80_000;
+                    while !out.history.is_char_boundary(drop_len) {
+                        drop_len += 1;
+                    }
+                    out.history.drain(..drop_len);
+                }
+            }
+        }
+
+        if let Some(data) = telemetry_payload {
+            if !data.is_empty() {
+                self.telemetry(data);
+            }
+        }
+        if !suppressed {
             let _ = self.events.lock().unwrap().send(TermEvent::Data { data: text });
         }
         reply
@@ -187,6 +304,30 @@ pub fn arm_autoenable(conn: &Connection, s: &Session, cred: Option<&Credential>)
     }
 }
 
+/// Arm an invisible in-band version probe for network switches (Cisco IOS/NX-OS, KT-NOS)
+/// that do not support secondary SSH exec channels or connect over Telnet.
+pub fn arm_inband_probe(conn: &Connection, s: &Session) {
+    if !conn.interactive {
+        return;
+    }
+    let cmd = match s.os_profile {
+        OsProfile::CiscoNxos => Some("show version | egrep -i 'version|uptime'\r"),
+        OsProfile::CiscoIos => Some("show version | include Version|uptime\r"),
+        OsProfile::KtNos => Some("show version\r"),
+        OsProfile::Generic => match s.device_type {
+            DeviceType::Core | DeviceType::Distribution | DeviceType::Access => {
+                Some("show version | include Version|uptime\r")
+            }
+            DeviceType::Industrial => Some("show version\r"),
+            _ => None,
+        },
+        _ => None,
+    };
+    if let Some(c) = cmd {
+        conn.set_inband_probe(c);
+    }
+}
+
 impl Drop for Connection {
     fn drop(&mut self) {
         if let Ok(mut o) = self.output.lock() {
@@ -194,5 +335,53 @@ impl Drop for Connection {
                 let _ = t.finish();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inband_cisco_probe_suppresses_output_and_emits_telemetry() {
+        let seen_data = Arc::new(Mutex::new(Vec::<String>::new()));
+        let seen_telemetry = Arc::new(Mutex::new(Vec::<String>::new()));
+        let d_clone = seen_data.clone();
+        let t_clone = seen_telemetry.clone();
+
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let ch: Channel<TermEvent> = Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(s) = body {
+                if s.contains("\"type\":\"data\"") {
+                    d_clone.lock().unwrap().push(s);
+                } else if s.contains("\"type\":\"telemetry\"") {
+                    t_clone.lock().unwrap().push(s);
+                }
+            }
+            Ok(())
+        });
+
+        let conn = Connection::new("c1".into(), "s1".into(), tx, ch);
+        conn.set_inband_probe("show version | include Version|uptime\r");
+
+        // 1. Initial login banner + Cisco prompt -> shown to user AND triggers silent probe command
+        let reply = conn.on_output(b"\r\nWelcome\r\nBozorgi-Ejlas#");
+        assert_eq!(reply.as_deref(), Some("show version | include Version|uptime\r"));
+        assert_eq!(seen_data.lock().unwrap().len(), 1);
+        assert!(seen_telemetry.lock().unwrap().is_empty());
+
+        // 2. Switch echoes command + version + trailing prompt -> suppressed from terminal, sent to telemetry
+        let reply2 = conn.on_output(
+            b"show version | include Version|uptime\r\nCisco IOS Software, C2960X Software, Version 15.2(7)E7\r\nBozorgi-Ejlas uptime is 5 weeks, 1 day\r\nBozorgi-Ejlas#",
+        );
+        assert!(reply2.is_none());
+        assert_eq!(seen_data.lock().unwrap().len(), 1); // still only initial prompt!
+        assert_eq!(seen_telemetry.lock().unwrap().len(), 1);
+        assert!(seen_telemetry.lock().unwrap()[0].contains("15.2(7)E7"));
+
+        // 3. Subsequent normal output flows normally to terminal
+        let reply3 = conn.on_output(b"show ip int brief\r\nVlan1 172.10.246.254 up\r\nBozorgi-Ejlas#");
+        assert!(reply3.is_none());
+        assert_eq!(seen_data.lock().unwrap().len(), 2);
     }
 }
