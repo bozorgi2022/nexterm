@@ -92,7 +92,8 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
               try {
                 const isDocked = await api.checkTabBarDock(w.label);
                 if (isDocked) {
-                  await api.emitEvent("attach-tab", { sessionId, connId: tab.connId });
+                  const latestConnId = useApp.getState().tabs.find((t) => t.id === tabId)?.connId ?? tab.connId;
+                  await api.emitEvent("attach-tab", { sessionId, connId: latestConnId });
                   await api.closeCurrentWindow();
                 }
               } catch {
@@ -178,64 +179,64 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-navy-950 font-sans text-slate-200 select-none" dir="ltr">
-      {/* Header — Custom Title Bar with Window Controls & Dock Dragging */}
+      {/* Header — Custom Title Bar with Full-Width Native Window Dragging */}
       <header
         data-tauri-drag-region
+        onMouseDown={(e) => {
+          if (e.button !== 0 || e.detail !== 1) return;
+          const target = e.target as HTMLElement;
+          if (target.closest("button, a, input, select, textarea, [data-no-drag]")) return;
+          if (!target.hasAttribute("data-tauri-drag-region")) {
+            void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
+              getCurrentWindow().startDragging().catch(() => {})
+            );
+          }
+        }}
         onDoubleClick={(e) => {
           const target = e.target as HTMLElement;
-          if (target.hasAttribute("data-tauri-drag-region") || target.tagName === "HEADER") {
+          if (!target.closest("button, a, input, select, textarea, [data-no-drag]")) {
             void handleToggleMaximize();
           }
         }}
         className="flex h-10 shrink-0 items-center border-b border-navy-700/80 bg-navy-900 pl-3 pr-0 select-none text-slate-300"
       >
         <div
-          draggable={true}
-          onDragStart={(e) => {
-            e.dataTransfer.setData("text/plain", `nexterm-attach:${sessionId}:${tab.connId || ""}`);
-            e.dataTransfer.setData("application/x-nexterm-tab", `${sessionId}:${tab.connId || ""}`);
-            e.dataTransfer.effectAllowed = "move";
-          }}
-          className="flex items-center gap-2 cursor-grab active:cursor-grabbing mr-2"
-          title="این نوار را بکشید و در نوار تب‌های پنجره اصلی رها کنید تا به تب‌ها بازگردد"
+          data-tauri-drag-region
+          className="flex items-center gap-2 cursor-grab active:cursor-grabbing min-w-0 max-w-[60%] h-full pr-3"
+          title="برای جابه‌جایی پنجره بکشید (برای بازگشت به پنجره اصلی روی نوار تب‌ها رها کنید)"
         >
-          <GripVertical size={14} className="text-slate-500 hover:text-cyan-400 shrink-0" />
-          {session && <DeviceIcon type={session.deviceType} size={15} />}
-          <OsIcon os={tab.detectedOs || session?.osProfile || (session?.deviceType === "linux_server" ? "linux" : "generic")} size={15} />
-          <span className="font-semibold text-sm text-slate-100">
+          <GripVertical size={14} className="text-slate-400 shrink-0 pointer-events-none" />
+          <span className="shrink-0 pointer-events-none">
+            {session && <DeviceIcon type={session.deviceType} size={15} />}
+          </span>
+          <span className="shrink-0 pointer-events-none">
+            <OsIcon os={tab.detectedOs || session?.osProfile || (session?.deviceType === "linux_server" ? "linux" : "generic")} size={15} />
+          </span>
+          <span className="font-semibold text-sm text-slate-100 truncate pointer-events-none">
             {session?.name || session?.host || "Terminal"}
           </span>
           {session && (
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-slate-400 shrink-0 hidden sm:inline pointer-events-none">
               ({session.protocol}://{session.host}:{session.port})
             </span>
           )}
-          <StatusDot state={dotState} />
-          <span className="text-[11px] text-slate-400">
+          <span className="shrink-0 pointer-events-none">
+            <StatusDot state={dotState} />
+          </span>
+          <span className="text-[11px] text-slate-400 truncate hidden md:inline pointer-events-none">
             {tab.statusMessage || tab.status}
           </span>
         </div>
 
-        {/* Snippets / Macros */}
-        {macros.length > 0 && (
-          <div className="ml-2 flex items-center gap-1 overflow-x-auto py-1">
-            {macros.map((m) => (
-              <button
-                key={m.id}
-                className="chip text-[11px] hover:text-cyan-300"
-                onClick={() => sendCommand(m.command)}
-                title={m.command}
-              >
-                {m.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div data-tauri-drag-region className="flex-1 h-full min-w-4" />
+        {/* Generous Empty Window Drag Handle */}
+        <div
+          data-tauri-drag-region
+          className="flex-1 h-full min-w-12 cursor-grab active:cursor-grabbing"
+          title="برای جابه‌جایی پنجره بکشید"
+        />
 
         {/* Actions */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {(tab.status === "closed" || tab.status === "error") && (
             <button
               className="btn py-1 px-2 text-xs"
@@ -291,6 +292,22 @@ export function PopoutWindow({ sessionId }: { sessionId: string }) {
           </button>
         </div>
       </header>
+
+      {/* Dedicated Snippets / Macros Bar (kept out of the title bar so window dragging always has plenty of space) */}
+      {macros.length > 0 && (
+        <div className="flex h-8 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-navy-800/80 bg-navy-900/75 px-3">
+          {macros.map((m) => (
+            <button
+              key={m.id}
+              className="chip shrink-0 text-[11px] hover:text-cyan-300"
+              onClick={() => sendCommand(m.command)}
+              title={m.command}
+            >
+              {m.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Terminal View full pane */}
       <main

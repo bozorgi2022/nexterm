@@ -24,6 +24,7 @@ tauri-plugin-clipboard-manager = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs"] }
+socket2 = "0.6"
 # SSH: `des` enables 3des-cbc for very old network gear; `ring` provides the crypto backend.
 russh = { version = "0.54", default-features = false, features = ["ring", "flate2", "rsa", "des"] }
 russh-sftp = "2.1"

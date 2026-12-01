@@ -16,6 +16,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
+use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -153,10 +154,39 @@ pub fn preferred(profile: SshProfile) -> Preferred {
     }
 }
 
+/// Classic Cisco IOS / NX-OS / KT-NOS and many network switch SSH servers do not support
+/// OpenSSH's `SSH_MSG_GLOBAL_REQUEST("keepalive@openssh.com")` and either drop the session
+/// immediately or fail to reply, causing russh to disconnect after 30-60 seconds.
+/// Those devices use OS-level TCP `SO_KEEPALIVE` instead.
+pub(crate) fn supports_ssh_global_keepalive(s: &Session) -> bool {
+    match s.os_profile {
+        OsProfile::CiscoIos | OsProfile::CiscoNxos | OsProfile::KtNos => false,
+        OsProfile::Linux | OsProfile::Mikrotik => true,
+        OsProfile::Generic => matches!(s.device_type, DeviceType::LinuxServer | DeviceType::Mikrotik),
+    }
+}
+
+/// Enable `TCP_NODELAY` and OS-level TCP `SO_KEEPALIVE` on a connected TCP stream so idle
+/// sessions survive NAT/firewall timeouts without sending unsupported SSH global requests.
+pub(crate) fn configure_tcp_keepalive(stream: &TcpStream, keepalive_secs: u32) {
+    let _ = stream.set_nodelay(true);
+    if keepalive_secs > 0 {
+        let ka = socket2::TcpKeepalive::new()
+            .with_time(Duration::from_secs(keepalive_secs as u64))
+            .with_interval(Duration::from_secs(10));
+        let _ = socket2::SockRef::from(stream).set_tcp_keepalive(&ka);
+    }
+}
+
 fn config(s: &Session) -> Arc<client::Config> {
+    let keepalive_interval = if s.keepalive_secs > 0 && supports_ssh_global_keepalive(s) {
+        Some(Duration::from_secs(s.keepalive_secs as u64))
+    } else {
+        None
+    };
     Arc::new(client::Config {
         preferred: preferred(s.effective_ssh_profile()),
-        keepalive_interval: (s.keepalive_secs > 0).then(|| Duration::from_secs(s.keepalive_secs as u64)),
+        keepalive_interval,
         keepalive_max: 3,
         inactivity_timeout: None,
         ..Default::default()
@@ -412,10 +442,17 @@ pub async fn connect(app: &AppHandle, conn: &Connection, target: &Session, ws: &
                 let ch = prev.channel_open_direct_tcpip(hop.host.clone(), hop.port as u32, "127.0.0.1", 0).await?;
                 client::connect_stream(cfg, ch.into_stream(), handler).await.map_err(|e| friendly(e, &hop.host))?
             }
-            None => tokio::time::timeout(CONNECT_TIMEOUT, client::connect(cfg, (hop.host.as_str(), hop.port), handler))
-                .await
-                .map_err(|_| CmdError::new("timeout", format!("connection to {}:{} timed out", hop.host, hop.port)))?
-                .map_err(|e| friendly(e, &hop.host))?,
+            None => {
+                let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect((hop.host.as_str(), hop.port)))
+                    .await
+                    .map_err(|_| CmdError::new("timeout", format!("connection to {}:{} timed out", hop.host, hop.port)))?
+                    .map_err(|e| CmdError::new("ssh", format!("{}: {e}", hop.host)))?;
+                configure_tcp_keepalive(&stream, hop.keepalive_secs);
+                tokio::time::timeout(CONNECT_TIMEOUT, client::connect_stream(cfg, stream, handler))
+                    .await
+                    .map_err(|_| CmdError::new("timeout", format!("SSH handshake with {}:{} timed out", hop.host, hop.port)))?
+                    .map_err(|e| friendly(e, &hop.host))?
+            }
         };
         conn.status("authenticating", format!("Authenticating to {}…", hop.host));
         authenticate(app, conn, &mut h, hop, ws).await?;
@@ -594,5 +631,25 @@ mod tests {
         let ws = Workspace { sessions: vec![c, d.clone()], ..Default::default() };
         let chain = hop_chain(&d, &ws).unwrap();
         assert_eq!(chain.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), vec!["c", "d"]);
+    }
+
+    #[test]
+    fn cisco_disables_ssh_global_keepalive_to_prevent_30s_disconnect() {
+        let cisco = Session { os_profile: OsProfile::CiscoIos, keepalive_secs: 30, ..Default::default() };
+        assert!(!supports_ssh_global_keepalive(&cisco));
+        assert_eq!(config(&cisco).keepalive_interval, None);
+
+        let generic_switch = Session {
+            os_profile: OsProfile::Generic,
+            device_type: DeviceType::Access,
+            keepalive_secs: 30,
+            ..Default::default()
+        };
+        assert!(!supports_ssh_global_keepalive(&generic_switch));
+        assert_eq!(config(&generic_switch).keepalive_interval, None);
+
+        let linux = Session { os_profile: OsProfile::Linux, keepalive_secs: 30, ..Default::default() };
+        assert!(supports_ssh_global_keepalive(&linux));
+        assert_eq!(config(&linux).keepalive_interval, Some(Duration::from_secs(30)));
     }
 }

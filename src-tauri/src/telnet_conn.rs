@@ -27,7 +27,7 @@ pub async fn open(app: &AppHandle, conn: &Connection, s: &Session, cols: u16, ro
         Ok(Err(e)) => return Err(format!("{}: {e}", s.host)),
         Err(_) => return Err(format!("connection to {}:{} timed out", s.host, s.port)),
     };
-    let _ = stream.set_nodelay(true);
+    crate::ssh::configure_tcp_keepalive(&stream, s.keepalive_secs);
     arm_login(app, conn, s);
     let (rd, mut wr) = stream.into_split();
     let mut parser = TelnetParser::new("xterm-256color", cols, rows);

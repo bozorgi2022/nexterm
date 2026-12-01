@@ -3797,7 +3797,7 @@ dependencies = [
 
 [[package]]
 name = "pulseterm"
-version = "0.4.15"
+version = "0.4.16"
 dependencies = [
  "base64 0.22.1",
  "futures",
@@ -3809,6 +3809,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serialport",
+ "socket2",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",
@@ -3820,7 +3821,7 @@ dependencies = [
 
 [[package]]
 name = "pulseterm-core"
-version = "0.4.15"
+version = "0.4.16"
 dependencies = [
  "aes-gcm",
  "argon2",
