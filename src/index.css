@@ -98,7 +98,7 @@ textarea {
     @apply inline-flex items-center gap-1.5 rounded-md border border-navy-600 bg-navy-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-accent-dim hover:bg-navy-700 disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-primary {
-    @apply inline-flex items-center gap-1.5 rounded-md border border-accent/60 bg-accent px-3 py-1.5 text-xs font-semibold text-[rgb(var(--pt-btn-primary-text))] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-accent/60 bg-accent px-3 py-1.5 text-xs font-semibold text-[rgb(var(--pt-btn-primary-text))] transition hover:opacity-90 disabled:cursor-not-allowed disabled:border-navy-600 disabled:bg-navy-800 disabled:text-slate-400 disabled:opacity-80;
   }
   .btn-danger {
     @apply inline-flex items-center gap-1.5 rounded-md border border-red-500/50 bg-red-500/15 px-2.5 py-1.5 text-xs font-medium text-red-400 transition hover:bg-red-500/25;

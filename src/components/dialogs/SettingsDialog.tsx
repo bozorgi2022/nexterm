@@ -466,7 +466,7 @@ export function SettingsDialog() {
             <h3 className="text-[12px] font-bold tracking-wide text-cyan-300">{t("changeMasterTitle")}</h3>
             <p className="mt-1 text-[11.5px] text-slate-400 leading-relaxed">{t("changeMasterHelp")}</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="space-y-2.5">
             <input
               dir="ltr"
               className="input text-left"
@@ -475,22 +475,24 @@ export function SettingsDialog() {
               value={oldPw}
               onChange={(e) => setOldPw(e.target.value)}
             />
-            <input
-              dir="ltr"
-              className="input text-left"
-              type="password"
-              placeholder={t("newMasterPh")}
-              value={newPw}
-              onChange={(e) => setNewPw(e.target.value)}
-            />
-            <input
-              dir="ltr"
-              className="input text-left"
-              type="password"
-              placeholder={t("newMasterRepeatPh")}
-              value={newPw2}
-              onChange={(e) => setNewPw2(e.target.value)}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                dir="ltr"
+                className="input text-left"
+                type="password"
+                placeholder={t("newMasterPh")}
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+              />
+              <input
+                dir="ltr"
+                className="input text-left"
+                type="password"
+                placeholder={t("newMasterRepeatPh")}
+                value={newPw2}
+                onChange={(e) => setNewPw2(e.target.value)}
+              />
+            </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
@@ -555,9 +557,13 @@ export function SettingsDialog() {
             <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
               <Check size={14} className="shrink-0" />
               <span>
-                {fa
-                  ? `شما از آخرین نسخه منتشرشده (v${updateInfo.latestVersion}) استفاده می‌کنید.`
-                  : `You are already using the latest release (v${updateInfo.latestVersion}).`}
+                {updateInfo.currentVersion === updateInfo.latestVersion
+                  ? fa
+                    ? `شما از آخرین نسخه منتشرشده (v${updateInfo.currentVersion}) استفاده می‌کنید.`
+                    : `You are already using the latest release (v${updateInfo.currentVersion}).`
+                  : fa
+                    ? `نسخه فعلی شما (v${updateInfo.currentVersion}) جدیدتر از آخرین نسخه منتشرشده در گیت‌هاب (v${updateInfo.latestVersion}) است.`
+                    : `Your installed version (v${updateInfo.currentVersion}) is newer than the latest GitHub release (v${updateInfo.latestVersion}).`}
               </span>
             </div>
           )}
