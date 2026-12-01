@@ -16,6 +16,7 @@ import { TabBar } from "./components/TabBar";
 import { TerminalGrid } from "./components/TerminalGrid";
 import { Toasts } from "./components/Toasts";
 import { Toolbar } from "./components/Toolbar";
+import { UpdateNotifier } from "./components/UpdateNotifier";
 import { api, errorMessage } from "./lib/ipc";
 import { applyTheme } from "./lib/themes";
 import { applyTypography } from "./lib/fonts";
@@ -283,6 +284,7 @@ export default function App() {
       <GuardDialog />
       {!vault.unlocked && <VaultGate />}
       <PromptHost />
+      <UpdateNotifier />
       <Toasts />
     </div>
   );

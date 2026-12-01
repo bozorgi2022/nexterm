@@ -1,4 +1,4 @@
-import { Check, Copy, FolderOpen, KeyRound, QrCode, Settings, ShieldCheck } from "lucide-react";
+import { ArrowDownToLine, Check, Copy, ExternalLink, FolderOpen, KeyRound, QrCode, RefreshCw, Settings, ShieldCheck } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "../../lib/ipc";
@@ -6,6 +6,7 @@ import { useT } from "../../lib/i18n";
 import { generateTotpSecret, verifyTotp } from "../../lib/totp";
 import { APP_VERSION } from "../../lib/version";
 import { useApp } from "../../store/useApp";
+import type { UpdateInfo, UpdateProgress } from "../../types";
 import { Field, Modal, Toggle } from "../Modal";
 
 export function SettingsDialog() {
@@ -28,6 +29,56 @@ export function SettingsDialog() {
   const [totpErr, setTotpErr] = useState("");
   const [totpBusy, setTotpBusy] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+
+  // Software Update State
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateErr, setUpdateErr] = useState<string | null>(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
+
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    void api.on<UpdateProgress>("update-progress", (p) => {
+      setUpdateProgress(p);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateErr(null);
+    try {
+      const info = await api.updateCheck();
+      setUpdateInfo(info);
+      if (!info.available) {
+        st().toast(
+          "success",
+          fa ? `برنامه به‌روز است (نسخه v${info.currentVersion})` : `You are on the latest version (v${info.currentVersion})`
+        );
+      }
+    } catch (e) {
+      setUpdateErr(errorMessage(e));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    if (!updateInfo?.assetUrl || !updateInfo?.assetName) return;
+    setInstallingUpdate(true);
+    setUpdateErr(null);
+    try {
+      await api.updateInstall(updateInfo.assetUrl, updateInfo.assetName, updateInfo.checksumsUrl);
+    } catch (e) {
+      setUpdateErr(errorMessage(e));
+      setInstallingUpdate(false);
+    }
+  };
 
   const otpauthUri = useMemo(() => {
     if (!totpDraftSecret) return "";
@@ -453,6 +504,138 @@ export function SettingsDialog() {
               {busy ? t("deriving") : t("changeMasterBtn")}
             </button>
           </div>
+        </section>
+
+        {/* Software Updates (GitHub Auto & Manual Self-Updater) */}
+        <section className="rounded-xl border border-navy-700/80 bg-navy-950/35 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[12px] font-bold tracking-wide text-cyan-300">
+                {fa ? "به‌روزرسانی برنامه (GitHub)" : "Software Updates (GitHub)"}
+              </h3>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {fa
+                  ? `نسخه فعلی نصب‌شده: v${APP_VERSION}`
+                  : `Installed version: v${APP_VERSION}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn py-1.5 px-3 text-xs"
+              disabled={checkingUpdate || installingUpdate}
+              onClick={handleCheckUpdate}
+            >
+              <RefreshCw size={13} className={checkingUpdate ? "animate-spin" : ""} />
+              <span>
+                {checkingUpdate
+                  ? fa ? "در حال بررسی..." : "Checking..."
+                  : fa ? "بررسی به‌روزرسانی" : "Check for Updates"}
+              </span>
+            </button>
+          </div>
+
+          <Toggle
+            checked={settings.autoUpdateEnabled !== false}
+            onChange={(v) => st().updateSettings({ autoUpdateEnabled: v })}
+            label={fa ? "بررسی خودکار به‌روزرسانی هنگام شروع برنامه" : "Automatically check for updates on startup"}
+            hint={
+              fa
+                ? "در صورت انتشار نسخه جدید در گیت‌هاب، اعلان دانلود و نصب خودکار نمایش داده می‌شود."
+                : "Notifies you when a newer GitHub release is published and allows one-click replacement."
+            }
+          />
+
+          {updateErr && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              {updateErr}
+            </div>
+          )}
+
+          {updateInfo && !updateInfo.available && (
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+              <Check size={14} className="shrink-0" />
+              <span>
+                {fa
+                  ? `شما از آخرین نسخه منتشرشده (v${updateInfo.latestVersion}) استفاده می‌کنید.`
+                  : `You are already using the latest release (v${updateInfo.latestVersion}).`}
+              </span>
+            </div>
+          )}
+
+          {updateInfo && updateInfo.available && (
+            <div className="rounded-lg border border-cyan-500/40 bg-cyan-950/25 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-slate-100">
+                    {fa ? `نسخه جدید v${updateInfo.latestVersion} موجود است!` : `New version v${updateInfo.latestVersion} is available!`}
+                  </div>
+                  {updateInfo.assetName && (
+                    <div className="mt-0.5 text-[11px] font-mono text-slate-400" dir="ltr">
+                      {updateInfo.assetName}
+                      {updateInfo.assetSize > 0
+                        ? ` (${(updateInfo.assetSize / (1024 * 1024)).toFixed(1)} MB)`
+                        : ""}
+                    </div>
+                  )}
+                </div>
+                <a
+                  href={updateInfo.htmlUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn py-1 px-2 text-[11px]"
+                >
+                  <ExternalLink size={12} />
+                  <span>{fa ? "تغییرات نسخه" : "Release Notes"}</span>
+                </a>
+              </div>
+
+              {installingUpdate && updateProgress && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                    <span className="truncate">{updateProgress.message}</span>
+                    <span className="font-mono text-cyan-300 shrink-0" dir="ltr">
+                      {updateProgress.percent}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-navy-800">
+                    <div
+                      className="h-full rounded-full bg-cyan-400 transition-all duration-200"
+                      style={{ width: `${Math.max(4, updateProgress.percent)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {updateInfo.assetUrl && updateInfo.assetName ? (
+                  <button
+                    type="button"
+                    className="btn-primary text-xs py-1.5 px-3"
+                    disabled={installingUpdate}
+                    onClick={handleInstallUpdate}
+                  >
+                    {installingUpdate ? (
+                      <>
+                        <RefreshCw size={13} className="animate-spin" />
+                        <span>{fa ? "در حال دانلود و نصب..." : "Downloading & Installing..."}</span>
+                      </>
+                    ) : (
+                      <>
+                        <ArrowDownToLine size={13} />
+                        <span>{fa ? "دانلود و نصب خودکار (جایگزینی نسخه فعلی)" : "Download & Install (Replace Current)"}</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-amber-300">
+                    {fa
+                      ? "فایل نصبی این نسخه هنوز در گیت‌هاب آماده نشده است (ممکن است در حال بیلد باشد)."
+                      : "Installer asset is not yet attached to this GitHub release (build may still be running)."}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* About & Version */}

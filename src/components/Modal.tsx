@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "../store/useApp";
 
 export function Modal({
@@ -31,8 +32,8 @@ export function Modal({
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-sm">
+  const modal = (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-navy-950/75 p-4 backdrop-blur-sm">
       <div
         dir={resolvedDir}
         className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-xl border ${
@@ -55,6 +56,8 @@ export function Modal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {

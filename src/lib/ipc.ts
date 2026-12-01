@@ -16,6 +16,7 @@ import type {
   Settings,
   SftpEntry,
   TermEvent,
+  UpdateInfo,
   VaultStatus,
   Workspace,
 } from "../types";
@@ -29,7 +30,8 @@ export type BackendEvent =
   | "sftp-progress"
   | "config-backup-finished"
   | "attach-tab"
-  | "close-popout";
+  | "close-popout"
+  | "update-progress";
 
 export interface FileFilter {
   name: string;
@@ -105,6 +107,8 @@ export interface Backend {
   closeCurrentWindow(): Promise<void>;
   checkTabBarDock(label: string): Promise<boolean>;
   emitEvent<T = unknown>(event: string, payload: T): Promise<void>;
+  updateCheck(): Promise<UpdateInfo>;
+  updateInstall(assetUrl: string, assetName: string, checksumsUrl?: string | null): Promise<string>;
 }
 
 export interface BackendError {
@@ -251,6 +255,9 @@ function createTauriBackend(): Backend {
       const { emit } = await import("@tauri-apps/api/event");
       await emit(event, payload);
     },
+    updateCheck: () => call("update_check"),
+    updateInstall: (assetUrl, assetName, checksumsUrl = null) =>
+      call("update_install", { assetUrl, assetName, checksumsUrl }),
   };
 }
 

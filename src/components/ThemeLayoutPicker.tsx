@@ -1,5 +1,6 @@
 import { Check, LayoutTemplate, Palette, Sparkles, Type, X } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ENGLISH_FONTS, PERSIAN_FONTS, TERMINAL_FONTS } from "../lib/fonts";
 import { UI_LAYOUTS, getLayoutDef } from "../lib/layouts";
 import { useT } from "../lib/i18n";
@@ -237,9 +238,9 @@ export function ThemeLayoutQuickModal({
   const curLayout = getLayoutDef(activeLayout);
   const curTheme = getTheme(activeTheme);
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -661,4 +662,6 @@ export function ThemeLayoutQuickModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }

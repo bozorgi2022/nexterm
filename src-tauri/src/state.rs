@@ -59,6 +59,7 @@ pub struct Settings {
     pub font_en: Option<String>,
     pub font_size_en: Option<u16>,
     pub terminal_font: Option<String>,
+    pub auto_update_enabled: bool,
 }
 
 impl Default for Settings {
@@ -87,6 +88,7 @@ impl Default for Settings {
             font_en: Some("Inter".into()),
             font_size_en: Some(13),
             terminal_font: Some("JetBrains Mono".into()),
+            auto_update_enabled: true,
         }
     }
 }

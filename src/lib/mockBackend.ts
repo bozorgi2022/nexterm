@@ -662,5 +662,19 @@ export function createMockBackend(): Backend {
     closeCurrentWindow: async () => {},
     checkTabBarDock: async () => false,
     emitEvent: async () => {},
+    updateCheck: async () => ({
+      currentVersion: "0.4.18",
+      latestVersion: "0.4.18",
+      available: false,
+      releaseName: "v0.4.18",
+      releaseNotes: "",
+      publishedAt: "",
+      htmlUrl: "https://github.com/bozorgi2022/nexterm/releases",
+      assetName: null,
+      assetUrl: null,
+      assetSize: 0,
+      checksumsUrl: null,
+    }),
+    updateInstall: async () => "Mock update installed",
   };
 }

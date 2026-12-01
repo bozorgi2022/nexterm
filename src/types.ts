@@ -177,6 +177,29 @@ export interface Settings {
   fontEn?: string;
   fontSizeEn?: number;
   terminalFont?: string;
+  autoUpdateEnabled?: boolean;
+}
+
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  available: boolean;
+  releaseName: string;
+  releaseNotes: string;
+  publishedAt: string;
+  htmlUrl: string;
+  assetName: string | null;
+  assetUrl: string | null;
+  assetSize: number;
+  checksumsUrl: string | null;
+}
+
+export interface UpdateProgress {
+  stage: "downloading" | "verifying" | "installing" | "restarting" | "done" | "error";
+  downloaded: number;
+  total: number;
+  percent: number;
+  message: string;
 }
 
 export interface CommandOutput {

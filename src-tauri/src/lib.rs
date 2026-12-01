@@ -151,6 +151,8 @@ pub fn run() {
             commands::automation::config_backup_delete,
             commands::automation::serial_ports_list,
             commands::automation::save_text_file,
+            commands::updater::update_check,
+            commands::updater::update_install,
         ])
         .run(tauri::generate_context!())
         .expect("error while running PulseTerm");
