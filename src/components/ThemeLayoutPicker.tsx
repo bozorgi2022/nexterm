@@ -1,10 +1,12 @@
-import { Check, LayoutTemplate, Palette, Sparkles, X } from "lucide-react";
+import { Check, LayoutTemplate, Palette, Sparkles, Type, X } from "lucide-react";
 import { useState } from "react";
+import { ENGLISH_FONTS, PERSIAN_FONTS, TERMINAL_FONTS } from "../lib/fonts";
 import { UI_LAYOUTS, getLayoutDef } from "../lib/layouts";
 import { useT } from "../lib/i18n";
 import { THEMES, getThemesForLayout, getTheme, type ThemeDef } from "../lib/themes";
 import { useApp } from "../store/useApp";
 import type { UiLayoutId } from "../types";
+import { Toggle } from "./Modal";
 
 /** Miniature architectural diagram depicting the structural arrangement of each UI layout. */
 export function LayoutWireframe({ id, active }: { id: UiLayoutId; active?: boolean }) {
@@ -217,14 +219,15 @@ export function ThemeLayoutQuickModal({
   initialTab = "themes",
 }: {
   onClose: () => void;
-  initialTab?: "layouts" | "themes";
+  initialTab?: "layouts" | "themes" | "fonts";
 }) {
   const t = useT();
-  const lang = useApp((s) => s.settings.language ?? "fa");
+  const settings = useApp((s) => s.settings);
+  const lang = settings.language ?? "fa";
   const fa = lang === "fa";
-  const activeLayout = useApp((s) => s.settings.uiLayout ?? "nexterm");
-  const activeTheme = useApp((s) => s.settings.theme ?? "navy");
-  const [tab, setTab] = useState<"layouts" | "themes">(initialTab);
+  const activeLayout = settings.uiLayout ?? "nexterm";
+  const activeTheme = settings.theme ?? "navy";
+  const [tab, setTab] = useState<"layouts" | "themes" | "fonts">(initialTab);
   const [showAllThemes, setShowAllThemes] = useState(false);
   const st = useApp.getState;
 
@@ -284,6 +287,16 @@ export function ThemeLayoutQuickModal({
                     : `${curLayout.badge} Themes (${getThemesForLayout(activeLayout).length})`}
                 </span>
               </button>
+              <button
+                type="button"
+                onClick={() => setTab("fonts")}
+                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
+                  tab === "fonts" ? "bg-accent text-[rgb(var(--pt-btn-primary-text))]" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Type size={13} />
+                <span>{fa ? "فونت و نمایش" : "Fonts & Display"}</span>
+              </button>
             </div>
             <button type="button" onClick={onClose} className="icon-btn">
               <X size={16} />
@@ -293,7 +306,7 @@ export function ThemeLayoutQuickModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {tab === "layouts" ? (
+          {tab === "layouts" && (
             <>
               <p className="text-xs text-slate-400 leading-relaxed">{t("uiLayoutDesc")}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -344,7 +357,9 @@ export function ThemeLayoutQuickModal({
                 })}
               </div>
             </>
-          ) : (
+          )}
+
+          {tab === "themes" && (
             <div className="space-y-4">
               {/* Layout Filter Chips inside Themes tab so user sees clearly which layout's 10 themes are active */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-navy-800">
@@ -444,6 +459,202 @@ export function ThemeLayoutQuickModal({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === "fonts" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Persian Font & Size */}
+                <div className="space-y-2.5 rounded-lg border border-navy-700/80 bg-navy-950/50 p-3.5" dir="rtl">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-semibold text-slate-200">{t("persianFontLabel")}</span>
+                    <span className="font-mono text-[11px] text-accent font-bold" dir="ltr">{settings.fontSizeFa ?? 13}px</span>
+                  </div>
+
+                  <select
+                    className="input cursor-pointer"
+                    value={settings.fontFa ?? "Vazirmatn"}
+                    onChange={(e) => st().updateSettings({ fontFa: e.target.value })}
+                  >
+                    {PERSIAN_FONTS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-400">{t("persianFontSize")}</label>
+                    <div className="flex items-center gap-2" dir="ltr">
+                      <input
+                        type="range"
+                        min={11}
+                        max={20}
+                        step={1}
+                        value={settings.fontSizeFa ?? 13}
+                        onChange={(e) => st().updateSettings({ fontSizeFa: Number(e.target.value) })}
+                        className="flex-1 accent-cyan-400 h-1.5 bg-navy-700 rounded-lg cursor-pointer"
+                      />
+                      <input
+                        type="number"
+                        min={11}
+                        max={20}
+                        value={settings.fontSizeFa ?? 13}
+                        onChange={(e) => st().updateSettings({ fontSizeFa: Math.min(20, Math.max(11, Number(e.target.value))) })}
+                        className="input w-16 text-center py-1 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className="rounded-md border border-navy-700/80 bg-navy-900/80 p-2.5 text-slate-200 transition-all select-none"
+                    style={{
+                      fontFamily: PERSIAN_FONTS.find((f) => f.id === (settings.fontFa ?? "Vazirmatn"))?.fontFamily,
+                      fontSize: `${settings.fontSizeFa ?? 13}px`,
+                    }}
+                  >
+                    {t("persianPreviewText")}
+                  </div>
+                </div>
+
+                {/* English Font & Size */}
+                <div className="space-y-2.5 rounded-lg border border-navy-700/80 bg-navy-950/50 p-3.5" dir="ltr">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-semibold text-slate-200">{t("englishFontLabel")}</span>
+                    <span className="font-mono text-[11px] text-accent font-bold">{settings.fontSizeEn ?? 13}px</span>
+                  </div>
+
+                  <select
+                    className="input cursor-pointer"
+                    value={settings.fontEn ?? "Inter"}
+                    onChange={(e) => st().updateSettings({ fontEn: e.target.value })}
+                  >
+                    {ENGLISH_FONTS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-400">{t("englishFontSize")}</label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={11}
+                        max={20}
+                        step={1}
+                        value={settings.fontSizeEn ?? 13}
+                        onChange={(e) => st().updateSettings({ fontSizeEn: Number(e.target.value) })}
+                        className="flex-1 accent-cyan-400 h-1.5 bg-navy-700 rounded-lg cursor-pointer"
+                      />
+                      <input
+                        type="number"
+                        min={11}
+                        max={20}
+                        value={settings.fontSizeEn ?? 13}
+                        onChange={(e) => st().updateSettings({ fontSizeEn: Math.min(20, Math.max(11, Number(e.target.value))) })}
+                        className="input w-16 text-center py-1 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div
+                    className="rounded-md border border-navy-700/80 bg-navy-900/80 p-2.5 text-slate-200 transition-all select-none"
+                    style={{
+                      fontFamily: ENGLISH_FONTS.find((f) => f.id === (settings.fontEn ?? "Inter"))?.fontFamily,
+                      fontSize: `${settings.fontSizeEn ?? 13}px`,
+                    }}
+                  >
+                    {t("englishPreviewText")}
+                  </div>
+                </div>
+              </div>
+
+              {/* Terminal Font Family & Size */}
+              <div className="rounded-lg border border-navy-700/80 bg-navy-950/50 p-3.5 space-y-2.5" dir="ltr">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-slate-200">{t("terminalFontLabel")}</span>
+                  <span className="font-mono text-[11px] text-emerald-400 font-bold">{settings.fontSize ?? 14}px</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <select
+                    className="input cursor-pointer font-mono text-xs"
+                    value={settings.terminalFont ?? "JetBrains Mono"}
+                    onChange={(e) => st().updateSettings({ terminalFont: e.target.value })}
+                  >
+                    {TERMINAL_FONTS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="range"
+                      min={10}
+                      max={28}
+                      step={1}
+                      value={settings.fontSize ?? 14}
+                      onChange={(e) => st().updateSettings({ fontSize: Number(e.target.value) })}
+                      className="flex-1 accent-emerald-400 h-1.5 bg-navy-700 rounded-lg cursor-pointer"
+                    />
+                    <input
+                      type="number"
+                      min={10}
+                      max={28}
+                      value={settings.fontSize ?? 14}
+                      onChange={(e) => st().updateSettings({ fontSize: Math.min(28, Math.max(10, Number(e.target.value))) })}
+                      className="input w-16 text-center py-1 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="rounded-md border border-navy-700/80 bg-navy-950/90 p-2.5 text-emerald-300 font-mono select-none"
+                  style={{
+                    fontFamily: TERMINAL_FONTS.find((f) => f.id === (settings.terminalFont ?? "JetBrains Mono"))?.fontFamily,
+                    fontSize: `${settings.fontSize ?? 14}px`,
+                  }}
+                >
+                  # ssh cisco-core-01 &middot; 10.0.0.1:22 [AES-256-GCM] up 14d 6h
+                </div>
+              </div>
+
+              {/* Visual Display Options (Syntax Highlighting & Watermark) */}
+              <div className="rounded-lg border border-navy-700/80 bg-navy-950/50 p-3.5 space-y-2">
+                <div className="text-[12px] font-semibold text-slate-200 mb-1">
+                  {fa ? "تنظیمات نمایشی ترمینال" : "Terminal Display Options"}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Toggle
+                    checked={settings.highlightEnabled}
+                    onChange={(v) => st().updateSettings({ highlightEnabled: v })}
+                    label={fa ? "رنگ‌آمیزی زنده خروجی ترمینال (Syntax Highlighting)" : "Live syntax highlighting"}
+                    hint={fa ? "نمایش رنگی IPها، خطاها، وضعیت پورت‌ها و دستورات شبکه" : "Colorize IPs, errors, interface states, and network output"}
+                  />
+                  <button
+                    type="button"
+                    className="btn py-1.5 px-2.5 text-xs flex items-center gap-1.5 text-slate-200 hover:text-cyan-300 shrink-0"
+                    onClick={() => {
+                      onClose();
+                      st().openDialog("syntaxColors", true);
+                    }}
+                  >
+                    <Palette size={13} />
+                    <span>{fa ? "شخصی‌سازی رنگ‌های Syntax" : "Syntax Colors"}</span>
+                  </button>
+                </div>
+                <Toggle
+                  checked={settings.watermarkEnabled}
+                  onChange={(v) => st().updateSettings({ watermarkEnabled: v })}
+                  label={t("watermarkToggle")}
+                  hint={t("watermarkHelp")}
+                />
+              </div>
             </div>
           )}
         </div>
