@@ -1,5 +1,5 @@
 import { CircleDot, FileText, FolderTree, RotateCw, Users, UserX, X } from "lucide-react";
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import { api, errorMessage } from "../lib/ipc";
 import { sessionLabel } from "../lib/search";
 import { paneCount, useApp, visiblePanes } from "../store/useApp";
@@ -27,73 +27,130 @@ export function TerminalGrid() {
   const vis = visiblePanes({ layout, panes, tabs, activeTabId });
   const n = paneCount(layout);
   const t = TEMPLATES[layout];
+  const isMultiGrid = multiExec && tabs.length > 1;
 
-  if (multiExec && tabs.length > 1) {
-    const count = tabs.length;
-    const cols = count <= 2 ? count : count <= 4 ? 2 : count <= 9 ? 3 : 4;
-    const rows = Math.ceil(count / cols);
-    return (
-      <div
-        className="grid h-full min-h-0 w-full gap-1.5 bg-navy-950 p-1.5"
-        style={{
-          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-        }}
-      >
-        {tabs.map((tab) => {
-          const isFocused = tab.id === activeTabId;
-          const isIncluded = !tab.excluded;
-          return (
-            <div
-              key={tab.id}
-              style={{ contain: "layout style" }}
-              className={`min-h-0 min-w-0 overflow-hidden rounded-md border transition-colors ${
-                isIncluded
-                  ? isFocused
-                    ? "border-amber-400 ring-1 ring-amber-400/40"
-                    : "border-amber-500/50"
-                  : "border-navy-700 opacity-60"
-              }`}
-            >
-              <Pane tab={tab} visible={true} />
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
+  // Progressively reveal newly visible MultiExec panes (4 per animation frame)
+  // so WebKitGTK never blocks the main thread laying out 15-50 xterm DOM trees at once.
+  const [revealedCount, setRevealedCount] = useState(tabs.length);
 
+  useEffect(() => {
+    if (!isMultiGrid) {
+      setRevealedCount(tabs.length);
+      return;
+    }
+    if (tabs.length <= 4) {
+      setRevealedCount(tabs.length);
+      return;
+    }
+    setRevealedCount(4);
+    let rafId: number | null = null;
+    const step = () => {
+      setRevealedCount((prev) => {
+        const next = Math.min(tabs.length, prev + 4);
+        if (next < tabs.length) {
+          rafId = requestAnimationFrame(step);
+        }
+        return next;
+      });
+    };
+    rafId = requestAnimationFrame(step);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [isMultiGrid, tabs.length]);
+
+  const count = tabs.length;
+  const multiCols = count <= 2 ? count : count <= 4 ? 2 : count <= 9 ? 3 : 4;
+  const multiRows = Math.ceil(count / multiCols);
+  const scrollableMulti = isMultiGrid && count > 9;
+  const compactStatus = isMultiGrid && count > 4;
+
+  // IMPORTANT: Always keep ONE unified <div> with the EXACT same child slots
+  // `[tabs.map(...), emptySlots]` whether `isMultiGrid` is true or false.
+  // Returning two different JSX shapes causes React to unmount & dispose every
+  // xterm.js Terminal and re-attach all SSH connections on every MultiExec toggle!
   return (
     <div
-      className="grid h-full min-h-0 w-full gap-1 bg-navy-950 p-1"
-      style={{ gridTemplateColumns: t.cols, gridTemplateRows: t.rows, gridTemplateAreas: t.areas }}
+      className={`grid h-full min-h-0 w-full bg-navy-950 ${
+        isMultiGrid ? "gap-1.5 p-1.5" : "gap-1 p-1"
+      } ${scrollableMulti ? "overflow-y-auto" : ""}`}
+      style={
+        isMultiGrid
+          ? scrollableMulti
+            ? {
+                gridTemplateColumns: `repeat(${multiCols}, minmax(0, 1fr))`,
+                gridAutoRows: "minmax(220px, 1fr)",
+              }
+            : {
+                gridTemplateColumns: `repeat(${multiCols}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${multiRows}, minmax(0, 1fr))`,
+              }
+          : {
+              gridTemplateColumns: t.cols,
+              gridTemplateRows: t.rows,
+              gridTemplateAreas: t.areas,
+            }
+      }
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
         const pane = vis.indexOf(tab.id);
-        return (
-          <div
-            key={tab.id}
-            style={pane >= 0 ? { gridArea: `p${pane}` } : { display: "none" }}
-            className={`min-h-0 min-w-0 overflow-hidden rounded-md border ${
+        const isFocused = tab.id === activeTabId;
+        const isIncluded = !tab.excluded;
+        const showInMulti = isMultiGrid && (isFocused || index < revealedCount);
+        const isVisible = isMultiGrid ? showInMulti : pane >= 0;
+
+        const cellStyle: React.CSSProperties = isMultiGrid
+          ? showInMulti
+            ? { contain: "layout style" }
+            : { display: "none" }
+          : pane >= 0
+            ? { gridArea: `p${pane}`, contain: "layout style" }
+            : { display: "none" };
+
+        const cellClass = isMultiGrid
+          ? `min-h-0 min-w-0 overflow-hidden rounded-md border ${
+              isIncluded
+                ? isFocused
+                  ? "border-amber-400 ring-1 ring-amber-400/40"
+                  : "border-amber-500/50"
+                : "border-navy-700 opacity-60"
+            }`
+          : `min-h-0 min-w-0 overflow-hidden rounded-md border ${
               n > 1 && pane === focusedPane ? "border-cyan-400/50" : "border-navy-700"
-            }`}
-          >
-            <Pane tab={tab} visible={pane >= 0} />
+            }`;
+
+        return (
+          <div key={tab.id} style={cellStyle} className={cellClass}>
+            <Pane tab={tab} visible={isVisible} hideStatusBar={compactStatus} />
           </div>
         );
       })}
-      {vis.map((id, i) =>
-        id ? null : (
-          <div key={`empty-${i}`} style={{ gridArea: `p${i}` }} className="flex items-center justify-center rounded-md border border-dashed border-navy-700 text-[12px] text-slate-600">
-            Empty pane — open a session or click a tab
-          </div>
-        ),
-      )}
+      {isMultiGrid
+        ? null
+        : vis.map((id, i) =>
+            id ? null : (
+              <div
+                key={`empty-${i}`}
+                style={{ gridArea: `p${i}` }}
+                className="flex items-center justify-center rounded-md border border-dashed border-navy-700 text-[12px] text-slate-600"
+              >
+                Empty pane — open a session or click a tab
+              </div>
+            ),
+          )}
     </div>
   );
 }
 
-const Pane = memo(function Pane({ tab, visible }: { tab: Tab; visible: boolean }) {
+const Pane = memo(function Pane({
+  tab,
+  visible,
+  hideStatusBar = false,
+}: {
+  tab: Tab;
+  visible: boolean;
+  hideStatusBar?: boolean;
+}) {
   const session = useApp((s) => s.workspace.sessions.find((x) => x.id === tab.sessionId));
   const multiExec = useApp((s) => s.multiExec);
   const watermark = useApp((s) => s.settings.watermarkEnabled);
@@ -186,7 +243,7 @@ const Pane = memo(function Pane({ tab, visible }: { tab: Tab; visible: boolean }
           <div className="relative flex-1 min-h-0">
             <TerminalView tab={tab} visible={visible} />
           </div>
-          {tab.status === "connected" && <SessionStatusBar tab={tab} />}
+          {tab.status === "connected" && !hideStatusBar && <SessionStatusBar tab={tab} />}
         </div>
         {tab.sftpOpen && tab.connId && <SftpPanel tab={tab} />}
       </div>

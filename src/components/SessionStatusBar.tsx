@@ -88,7 +88,7 @@ export function SessionStatusBar({ tab }: { tab: Tab }) {
   return (
     <footer
       data-testid="session-status-bar"
-      className="flex h-7 shrink-0 items-center justify-between border-t border-navy-800 bg-navy-950/95 px-2.5 text-[11px] font-mono text-slate-300 select-none backdrop-blur z-20 overflow-x-auto gap-3"
+      className="flex h-7 shrink-0 items-center justify-between border-t border-navy-800 bg-navy-950 px-2.5 text-[11px] font-mono text-slate-300 select-none z-20 overflow-x-auto gap-3"
       dir="ltr"
     >
       {/* Left side: OS Icon, Profile, CPU, RAM, Disk */}
