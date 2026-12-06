@@ -117,7 +117,7 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       lineHeight: 1.15,
       cursorBlink: true,
       allowTransparency: false,
-      scrollback: 10000,
+      scrollback: 5000,
       theme: getTerminalTheme(useApp.getState().settings.theme),
       rightClickSelectsWord: true,
       macOptionIsMeta: true,
@@ -167,11 +167,15 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       focus: () => term.focus(),
       fit: () => {
         try {
-          if (host.current && host.current.offsetWidth > 100 && host.current.offsetHeight > 100) {
-            fit.fit();
-            if (term.cols >= 40 && term.rows >= 10) {
-              termRegistry.setDimensions(term.cols, term.rows);
-            }
+          const el = host.current;
+          if (!el || el.offsetWidth < 80 || el.offsetHeight < 60) return;
+          const dims = fit.proposeDimensions();
+          if (!dims || dims.cols < 20 || dims.rows < 5) return;
+          if (dims.cols !== term.cols || dims.rows !== term.rows) {
+            term.resize(dims.cols, dims.rows);
+          }
+          if (term.cols >= 40 && term.rows >= 10) {
+            termRegistry.setDimensions(term.cols, term.rows);
           }
         } catch {
           /* not attached yet */
@@ -188,7 +192,7 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
           core?._renderService?.clear();
           (term as unknown as { clearTextureAtlas?(): void }).clearTextureAtlas?.();
           term.refresh(0, term.rows - 1);
-          fit.fit();
+          termRegistry.scheduleFit(tab.id);
         } catch {
           /* ignore */
         }
@@ -206,13 +210,25 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       // A disconnected pane still relays MultiExec input to the others.
       st.sendToTerminals(data, tab.id);
     });
+    let resizeIpcTimer: ReturnType<typeof setTimeout> | null = null;
     const onResize = term.onResize(({ cols, rows }) => {
-      if (connRef.current) void api.terminalResize(connRef.current, cols, rows).catch(() => {});
+      if (!connRef.current) return;
+      if (resizeIpcTimer) clearTimeout(resizeIpcTimer);
+      resizeIpcTimer = setTimeout(() => {
+        resizeIpcTimer = null;
+        if (connRef.current) {
+          void api.terminalResize(connRef.current, cols, rows).catch(() => {});
+        }
+      }, 80);
     });
-    const ro = new ResizeObserver(() => termRegistry.get(tab.id)?.fit());
+    const ro = new ResizeObserver(() => {
+      const isFocused = useApp.getState().activeTabId === tab.id;
+      termRegistry.scheduleFit(tab.id, isFocused);
+    });
     ro.observe(host.current!);
 
     return () => {
+      if (resizeIpcTimer) clearTimeout(resizeIpcTimer);
       ro.disconnect();
       onData.dispose();
       onResize.dispose();
@@ -360,38 +376,14 @@ export function TerminalView({ tab, visible }: { tab: Tab; visible: boolean }) {
       } catch {
         /* ignore */
       }
-      termRegistry.get(tab.id)?.fit();
+      termRegistry.scheduleFit(tab.id);
     }
   }, [fontSize, terminalFont, tab.id]);
 
   useEffect(() => {
     if (!visible || !termRef.current) return;
-    const term = termRef.current;
-
-    const doFitAndSync = () => {
-      try {
-        if (host.current && host.current.offsetWidth > 100 && host.current.offsetHeight > 100) {
-          fitRef.current?.fit();
-          if (term.cols >= 40 && term.rows >= 10) {
-            termRegistry.setDimensions(term.cols, term.rows);
-          }
-          if (connRef.current) {
-            void api.terminalResize(connRef.current, term.cols, term.rows).catch(() => {});
-          }
-        }
-      } catch {}
-    };
-
-    doFitAndSync();
-    const r1 = requestAnimationFrame(doFitAndSync);
-    const t1 = setTimeout(doFitAndSync, 50);
-    const t2 = setTimeout(doFitAndSync, 200);
-
-    return () => {
-      cancelAnimationFrame(r1);
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+    const isFocused = useApp.getState().activeTabId === tab.id;
+    termRegistry.scheduleFit(tab.id, isFocused);
   }, [visible, tab.id]);
 
   return <div ref={host} className="relative z-10 h-full w-full" onMouseDown={() => useApp.getState().activateTab(tab.id)} />;

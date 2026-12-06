@@ -1,4 +1,5 @@
 import { CircleDot, FileText, FolderTree, RotateCw, Users, UserX, X } from "lucide-react";
+import { memo } from "react";
 import { api, errorMessage } from "../lib/ipc";
 import { sessionLabel } from "../lib/search";
 import { paneCount, useApp, visiblePanes } from "../store/useApp";
@@ -45,6 +46,7 @@ export function TerminalGrid() {
           return (
             <div
               key={tab.id}
+              style={{ contain: "layout style" }}
               className={`min-h-0 min-w-0 overflow-hidden rounded-md border transition-colors ${
                 isIncluded
                   ? isFocused
@@ -91,7 +93,7 @@ export function TerminalGrid() {
   );
 }
 
-function Pane({ tab, visible }: { tab: Tab; visible: boolean }) {
+const Pane = memo(function Pane({ tab, visible }: { tab: Tab; visible: boolean }) {
   const session = useApp((s) => s.workspace.sessions.find((x) => x.id === tab.sessionId));
   const multiExec = useApp((s) => s.multiExec);
   const watermark = useApp((s) => s.settings.watermarkEnabled);
@@ -190,4 +192,4 @@ function Pane({ tab, visible }: { tab: Tab; visible: boolean }) {
       </div>
     </div>
   );
-}
+});
