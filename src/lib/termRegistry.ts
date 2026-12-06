@@ -46,7 +46,7 @@ function flushPendingFits() {
     fitted++;
 
     const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - start;
-    if (elapsed >= 8) break;
+    if (elapsed >= 4) break;
   }
 
   if (priorityFits.size > 0 || pendingFits.size > 0) {

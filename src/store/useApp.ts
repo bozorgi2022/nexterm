@@ -434,7 +434,6 @@ export const useApp = create<AppStore>((set, get) => ({
 
   setMultiExec(on) {
     set({ multiExec: on });
-    setTimeout(() => termRegistry.fitAll(), 50);
   },
 
   toggleExcluded(tabId) {
